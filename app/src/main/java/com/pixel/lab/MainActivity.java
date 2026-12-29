@@ -49,16 +49,16 @@ public class MainActivity extends Activity {
   LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
   LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
   void buildUi(){
-    ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(bg);
+    ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundResource(com.pixel.lab.R.drawable.bg_app);
     root=vertical(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); scroll.addView(root); setContentView(scroll);
-    TextView title=text("PIXEL LAB",25,white,true); title.setGravity(Gravity.CENTER); root.addView(title);
+    LinearLayout brand=horizontal(); brand.setGravity(Gravity.CENTER); ImageView logo=new ImageView(this); logo.setImageResource(R.drawable.ic_pixel_lab); LinearLayout.LayoutParams lpLogo=new LinearLayout.LayoutParams(dp(42),dp(42)); lpLogo.rightMargin=dp(10); brand.addView(logo,lpLogo); TextView title=text("PIXEL LAB",25,white,true); brand.addView(title); root.addView(brand);
     TextView sub=text("ویرایشگر عکس همراه ابزارهای حرفه‌ای",13,muted,false); sub.setGravity(Gravity.CENTER); root.addView(sub);
     LinearLayout top=horizontal(); top.setPadding(0,dp(10),0,dp(10));
     Button open=button("＋ انتخاب عکس"); open.setOnClickListener(v->pickImage());
     top.addView(open,new LinearLayout.LayoutParams(0,dp(48),1));
     Button save=button("ذخیره خروجی"); save.setOnClickListener(v->saveImage());
     LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(48),1);sp.leftMargin=dp(8);top.addView(save,sp);root.addView(top);
-    FrameLayout frame=new FrameLayout(this); frame.setBackground(shape(panel,22)); frame.setMinimumHeight(dp(245));
+    FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this); preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setAdjustViewBounds(true);
     FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);ip.setMargins(dp(8),dp(8),dp(8),dp(8));frame.addView(preview,ip);
     empty=text("عکس موردنظرت را انتخاب کن\\n\\n✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
