@@ -1,230 +1,51 @@
 package ir.hessban.lab;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.os.Bundle;
-import android.os.Handler;
-import android.graphics.Typeface;
+import android.app.*;
+import android.os.*;
 import android.graphics.Color;
-import android.view.Gravity;
-import android.view.View;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.*;
 import android.widget.*;
-import android.content.SharedPreferences;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.util.ArrayList;
+import android.content.*;
+import java.util.*;
 
 public class MainActivity extends Activity {
-    private LinearLayout root, taskList;
-    private EditText taskInput, noteInput;
-    private TextView timerText, summaryText, noteStatus;
-    private SharedPreferences prefs;
-    private ArrayList<String> tasks = new ArrayList<>();
-    private ArrayList<Boolean> done = new ArrayList<>();
-    private Handler handler = new Handler();
-    private int seconds = 25 * 60;
-    private boolean running = false;
-    private Runnable ticker;
-
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
-        prefs = getSharedPreferences("hamrahe_dars", MODE_PRIVATE);
-        loadTasks();
-        build();
-    }
-
-    private void build() {
-        ScrollView scroll = new ScrollView(this);
-        root = new LinearLayout(this);
-        root.setOrientation(1);
-        root.setPadding(18, 22, 18, 30);
-        root.setBackgroundColor(Color.rgb(243,247,250));
-        scroll.addView(root);
-        setContentView(scroll);
-
-        TextView title = new TextView(this);
-        title.setText("همراه‌درس");
-        title.setTextSize(30);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(Color.rgb(20,65,90));
-        title.setGravity(Gravity.CENTER);
-        root.addView(title, params());
-        TextView subtitle = new TextView(this);
-        subtitle.setText("برنامه‌ریز درس، تکلیف و تمرکز | کاملاً آفلاین");
-        subtitle.setTextSize(14);
-        subtitle.setTextColor(Color.rgb(80,100,115));
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0,6,0,18);
-        root.addView(subtitle, params());
-
-        header("کارهای درسی من");
-        summaryText = new TextView(this);
-        summaryText.setTextColor(Color.rgb(30,75,90));
-        summaryText.setTextSize(14);
-        summaryText.setPadding(4,4,4,10);
-        root.addView(summaryText, params());
-
-        taskInput = new EditText(this);
-        taskInput.setSingleLine(true);
-        taskInput.setTextSize(16);
-        taskInput.setHint("مثلاً: حل تمرین ریاضی");
-        taskInput.setPadding(14,8,14,8);
-        taskInput.setBackgroundColor(Color.WHITE);
-        root.addView(taskInput, params());
-
-        Button add = button("＋ افزودن کار");
-        add.setOnClickListener(v -> addTask());
-        taskList = new LinearLayout(this);
-        taskList.setOrientation(1);
-        LinearLayout.LayoutParams listParams = params();
-        listParams.topMargin = 8;
-        root.addView(taskList, listParams);
-        renderTasks();
-
-        header("یادداشت سریع");
-        noteInput = new EditText(this);
-        noteInput.setGravity(Gravity.TOP);
-        noteInput.setMinLines(4);
-        noteInput.setTextSize(15);
-        noteInput.setHint("نکته‌های کلاس، فرمول‌ها یا یادآوری‌ها...");
-        noteInput.setPadding(12,10,12,10);
-        noteInput.setBackgroundColor(Color.WHITE);
-        noteInput.setText(prefs.getString("notes",""));
-        root.addView(noteInput, params());
-        Button save = button("ذخیره یادداشت");
-        save.setOnClickListener(v -> {
-            prefs.edit().putString("notes", noteInput.getText().toString()).apply();
-            noteStatus.setText("یادداشت روی گوشی ذخیره شد.");
-        });
-        noteStatus = new TextView(this);
-        noteStatus.setTextColor(Color.rgb(25,120,85));
-        noteStatus.setTextSize(13);
-        root.addView(noteStatus, params());
-
-        header("زمان تمرکز");
-        TextView explain = new TextView(this);
-        explain.setText("۲۵ دقیقه تمرکز و سپس استراحت کوتاه");
-        explain.setTextColor(Color.rgb(80,100,115));
-        root.addView(explain, params());
-        timerText = new TextView(this);
-        timerText.setText("25:00");
-        timerText.setTextSize(42);
-        timerText.setTypeface(null, Typeface.BOLD);
-        timerText.setTextColor(Color.rgb(20,85,100));
-        timerText.setGravity(Gravity.CENTER);
-        timerText.setPadding(0,10,0,10);
-        root.addView(timerText, params());
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(0);
-        Button start = smallButton("شروع / توقف");
-        Button reset = smallButton("شروع دوباره");
-        row.addView(start, new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(reset, new LinearLayout.LayoutParams(0,-2,1));
-        root.addView(row, params());
-        start.setOnClickListener(v -> toggleTimer());
-        reset.setOnClickListener(v -> resetTimer());
-
-        TextView footer = new TextView(this);
-        footer.setText("اطلاعات فقط روی همین گوشی می‌ماند؛ برای استفاده نیازی به اینترنت نیست.");
-        footer.setGravity(Gravity.CENTER);
-        footer.setTextColor(Color.GRAY);
-        footer.setTextSize(12);
-        footer.setPadding(0,24,0,0);
-        root.addView(footer, params());
-    }
-
-    private LinearLayout.LayoutParams params() { return new LinearLayout.LayoutParams(-1,-2); }
-    private void header(String s) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(20); t.setTypeface(null,Typeface.BOLD);
-        t.setTextColor(Color.rgb(22,105,112)); t.setPadding(2,22,2,10);
-        root.addView(t,params());
-    }
-    private Button button(String s) {
-        Button b = new Button(this); b.setText(s); b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(25,115,125)));
-        LinearLayout.LayoutParams p=params(); p.topMargin=8; root.addView(b,p); return b;
-    }
-    private Button smallButton(String s) {
-        Button b = new Button(this); b.setText(s); b.setAllCaps(false);
-        b.setTextSize(13);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(220,235,239)));
-        b.setTextColor(Color.rgb(20,70,85)); return b;
-    }
-    private void addTask() {
-        String s=taskInput.getText().toString().trim();
-        if(s.isEmpty()) { taskInput.setError("نام کار را بنویس"); return; }
-        tasks.add(s); done.add(false); taskInput.setText("");
-        saveTasks(); renderTasks();
-    }
-    private void renderTasks() {
-        if(taskList==null) return;
-        taskList.removeAllViews();
-        int finished=0;
-        for(int i=0;i<tasks.size();i++) if(done.get(i)) finished++;
-        summaryText.setText("کل کارها: "+tasks.size()+"   |   انجام‌شده: "+finished);
-        for(int i=0;i<tasks.size();i++) {
-            final int index=i;
-            LinearLayout card=new LinearLayout(this);
-            card.setOrientation(0); card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setPadding(10,4,4,4); card.setBackgroundColor(Color.WHITE);
-            LinearLayout.LayoutParams cp=params(); cp.bottomMargin=6; taskList.addView(card,cp);
-            CheckBox check=new CheckBox(this);
-            check.setChecked(done.get(i));
-            check.setText(tasks.get(i));
-            check.setTextSize(15);
-            check.setTextColor(done.get(i)?Color.GRAY:Color.rgb(35,55,70));
-            card.addView(check,new LinearLayout.LayoutParams(0,-2,1));
-            check.setOnCheckedChangeListener((button, checked)->{
-                done.set(index,checked); saveTasks(); renderTasks();
-            });
-            Button del=new Button(this); del.setText("حذف"); del.setTextSize(11); del.setAllCaps(false);
-            card.addView(del,new LinearLayout.LayoutParams(-2,-2));
-            del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("این کار حذف شود؟")
-                .setNegativeButton("نه",null).setPositiveButton("حذف",(d,w)->{
-                    tasks.remove(index); done.remove(index); saveTasks(); renderTasks();
-                }).show());
-        }
-    }
-    private void saveTasks() {
-        try {
-            JSONArray a=new JSONArray();
-            for(int i=0;i<tasks.size();i++) {
-                JSONObject o=new JSONObject(); o.put("name",tasks.get(i)); o.put("done",done.get(i)); a.put(o);
-            }
-            prefs.edit().putString("tasks",a.toString()).apply();
-        } catch(Exception ignored) {}
-    }
-    private void loadTasks() {
-        try {
-            JSONArray a=new JSONArray(prefs.getString("tasks","[]"));
-            for(int i=0;i<a.length();i++) {
-                JSONObject o=a.getJSONObject(i); tasks.add(o.getString("name")); done.add(o.getBoolean("done"));
-            }
-        } catch(Exception ignored) {}
-    }
-    private void toggleTimer() {
-        if(running) { handler.removeCallbacks(ticker); running=false; return; }
-        running=true;
-        ticker=new Runnable(){ public void run(){
-            if(!running) return;
-            seconds--;
-            timerText.setText(String.format(java.util.Locale.US,"%02d:%02d",seconds/60,seconds%60));
-            if(seconds<=0) {
-                running=false;
-                timerText.setText("زمان استراحت!");
-                new AlertDialog.Builder(MainActivity.this).setMessage("آفرین! یک نوبت تمرکز تمام شد.")
-                    .setPositiveButton("باشه",null).show();
-            } else handler.postDelayed(this,1000);
-        }};
-        handler.postDelayed(ticker,1000);
-    }
-    private void resetTimer() {
-        running=false; handler.removeCallbacks(ticker);
-        seconds=25*60; timerText.setText("25:00");
-    }
-    @Override protected void onDestroy() {
-        running=false; handler.removeCallbacksAndMessages(null); super.onDestroy();
-    }
+  int navy=Color.rgb(24,43,78), blue=Color.rgb(48,105,190), bg=Color.rgb(245,247,252), ink=Color.rgb(35,47,68);
+  LinearLayout root, body; SharedPreferences prefs; int grade=7;
+  String[] grades={"اول","دوم","سوم","چهارم","پنجم","ششم","هفتم","هشتم","نهم","دهم","یازدهم","دوازدهم"};
+  String[] subjects={"فارسی","ریاضی","علوم","مطالعات اجتماعی","عربی","زبان انگلیسی","قرآن و پیام‌های آسمان","نگارش","کار و فناوری"};
+  String[][] topics={
+   {"نشانه‌ها و واژه‌ها","داستان‌خوانی","درک مطلب"},{"جمع و تفریق","ضرب و تقسیم","اندازه‌گیری"},{"گیاهان و جانوران","مواد پیرامون ما","زمین و آسمان"},
+   {"خانه و خانواده","محله و شهر","ایران ما"},{"آشنایی با واژه‌ها","گفت‌وگو","جمله‌های ساده"},{"واژه‌های پایه","معرفی خود","گفت‌وگوی روزمره"},
+   {"آداب زندگی","داستان‌های قرآنی","مهربانی"},{"جمله‌سازی","املا","متن‌نویسی"},{"مهارت‌های زندگی","فناوری و ساخت","حل مسئله"}
+  };
+  @Override public void onCreate(Bundle b){super.onCreate(b); prefs=getSharedPreferences("faradars",0); grade=prefs.getInt("grade",7); home();}
+  GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
+  TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,Typeface.BOLD);t.setGravity(Gravity.RIGHT);return t;}
+  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+  void init(String title){ScrollView sc=new ScrollView(this);root=col();root.setPadding(18,18,18,28);root.setBackgroundColor(bg);sc.addView(root);setContentView(sc); TextView h=text(title,25,navy,true);h.setGravity(Gravity.CENTER);h.setPadding(0,8,0,14);root.addView(h);}
+  void card(LinearLayout parent,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=10;v.setPadding(15,14,15,14);v.setBackground(shape(Color.WHITE,22));parent.addView(v,p);}
+  Button btn(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(blue));return b;}
+  void home(){
+    init("فَرادرس");
+    TextView sub=text("همراه هوشمند یادگیری • پایه‌های اول تا دوازدهم",14,Color.GRAY,false);sub.setGravity(Gravity.CENTER);root.addView(sub);
+    LinearLayout gradeCard=col();TextView gl=text("پایه تحصیلی شما",17,navy,true);gradeCard.addView(gl);
+    Spinner sp=new Spinner(this);ArrayAdapter<String> ad=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,grades);sp.setAdapter(ad);sp.setSelection(grade-1);gradeCard.addView(sp);sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){} public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){grade=pos+1;prefs.edit().putInt("grade",grade).apply();}});card(root,gradeCard);
+    TextView welcome=text("سلام! آماده‌ای امروز چیز تازه‌ای یاد بگیری؟",16,ink,true);card(root,welcome);
+    String[][] menu={{"📚","درس‌ها و آموزش","subjects"},{"📝","آزمون تمرینی","quiz"},{"📅","برنامه هفتگی","week"},{"📊","دفتر نمرات","marks"},{"📌","یادداشت‌های من","notes"},{"✅","تکالیف من","tasks"}};
+    for(String[] m:menu){LinearLayout r=row();TextView icon=text(m[0],25,blue,true);icon.setGravity(Gravity.CENTER);r.addView(icon,new LinearLayout.LayoutParams(55,-2));TextView label=text(m[1],17,ink,true);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=text("‹",26,blue,true);r.addView(arrow);r.setOnClickListener(v->open(m[2]));card(root,r);}
+    TextView foot=text("نسخه آموزشی مستقل • داده‌ها روی گوشی ذخیره می‌شوند",12,Color.GRAY,false);foot.setGravity(Gravity.CENTER);root.addView(foot);
+  }
+  void open(String page){switch(page){case "subjects":subjectsPage();break;case "quiz":quizPage();break;case "week":weekPage();break;case "marks":marksPage();break;case "notes":notesPage();break;case "tasks":tasksPage();break;}}
+  void back(LinearLayout target){Button b=btn("بازگشت به خانه");b.setOnClickListener(v->home());target.addView(b);}
+  void subjectsPage(){init("درس‌های پایه "+grades[grade-1]);for(int i=0;i<subjects.length;i++){final int ix=i;TextView t=text(subjects[i]+"   ›",18,ink,true);t.setOnClickListener(v->topicPage(ix));card(root,t);}back(root);}
+  void topicPage(int ix){init(subjects[ix]);TextView info=text("پایه "+grades[grade-1]+" • سرفصل‌های پیشنهادی برای تمرین",14,Color.GRAY,false);card(root,info);for(String topic:topics[ix]){LinearLayout c=col();TextView h=text(topic,18,navy,true);c.addView(h);TextView p=text("در این بخش، مفهوم درس را مرور کن، نکته‌های مهم را یادداشت کن و با تمرین‌های کوتاه دانسته‌هایت را بسنج.",14,ink,false);p.setPadding(0,8,0,0);c.addView(p);card(root,c);}back(root);}
+  void quizPage(){init("آزمون تمرینی");TextView q=text("برای شروع، یک درس را انتخاب کن:",17,ink,true);card(root,q);String[] opts={"ریاضی","علوم","فارسی","زبان انگلیسی"};for(String s:opts){Button b=btn(s);root.addView(b);b.setOnClickListener(v->runQuiz(s));}back(root);}
+  void runQuiz(String subject){init("تمرین "+subject);String[][] qs={{"حاصل ۷ × ۸ کدام است؟","۵۴","۵۶","۶۴","۱"},{"آب در دمای معمولی چه حالتی دارد؟","جامد","مایع","گاز","۲"},{"کدام واژه هم‌معنی شادی است؟","اندوه","خشم","خوشحالی","۳"},{"معنی واژه book چیست؟","کتاب","مداد","دفتر","۱"}};int n=0;for(String[] q:qs){final String answer=q[4];TextView title=text(q[0],17,navy,true);card(root,title);for(int i=1;i<=3;i++){final int choice=i;Button b=btn(q[i]);root.addView(b);b.setOnClickListener(v->{new AlertDialog.Builder(this).setMessage(choice==Integer.parseInt(answer)?"آفرین! پاسخ درست است.":"این پاسخ درست نیست؛ یک بار دیگر مرور کن.").setPositiveButton("ادامه",null).show();});}}back(root);}
+  void notesPage(){init("یادداشت‌های من");EditText e=new EditText(this);e.setGravity(Gravity.TOP|Gravity.RIGHT);e.setMinLines(8);e.setText(prefs.getString("notes",""));e.setHint("نکته‌ها، فرمول‌ها و یادآوری‌ها...");card(root,e);Button s=btn("ذخیره یادداشت");root.addView(s);s.setOnClickListener(v->{prefs.edit().putString("notes",e.getText().toString()).apply();Toast.makeText(this,"ذخیره شد",0).show();});back(root);}
+  void marksPage(){init("دفتر نمرات");String[] names={"فارسی","ریاضی","علوم","مطالعات","عربی","زبان"};for(String name:names){LinearLayout r=row();TextView t=text(name,16,ink,true);r.addView(t,new LinearLayout.LayoutParams(0,-2,1));EditText e=new EditText(this);e.setInputType(8194);e.setSingleLine(true);e.setHint("نمره");e.setText(prefs.getString("mark_"+name,""));e.setEms(5);r.addView(e);e.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){prefs.edit().putString("mark_"+name,s.toString()).apply();}public void afterTextChanged(android.text.Editable x){}});card(root,r);}back(root);}
+  void weekPage(){init("برنامه هفتگی");String[] days={"شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه"};for(String day:days){LinearLayout c=col();c.addView(text(day,17,navy,true));EditText e=new EditText(this);e.setSingleLine(false);e.setMinLines(2);e.setHint("درس‌ها و ساعت‌ها...");e.setText(prefs.getString("day_"+day,""));c.addView(e);e.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int before,int count){prefs.edit().putString("day_"+day,s.toString()).apply();}public void afterTextChanged(android.text.Editable x){}});card(root,c);}back(root);}
+  void tasksPage(){init("تکالیف من");EditText input=new EditText(this);input.setHint("تکلیف جدید...");card(root,input);Button add=btn("افزودن تکلیف");root.addView(add);LinearLayout list=col();root.addView(list);ArrayList<String> items=new ArrayList<>(prefs.getStringSet("tasks",new HashSet<String>()));Runnable render=()->{list.removeAllViews();for(String item:items){CheckBox cb=new CheckBox(this);cb.setText(item);list.addView(cb);}};render.run();add.setOnClickListener(v->{String s=input.getText().toString().trim();if(!s.isEmpty()){items.add(s);prefs.edit().putStringSet("tasks",new HashSet<>(items)).apply();input.setText("");render.run();}});back(root);}
 }
