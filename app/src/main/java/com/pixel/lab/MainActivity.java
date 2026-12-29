@@ -61,7 +61,9 @@ public class MainActivity extends Activity {
     FrameLayout frame=new FrameLayout(this); frame.setBackground(shape(panel,22)); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this); preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setAdjustViewBounds(true);
     FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);ip.setMargins(dp(8),dp(8),dp(8),dp(8));frame.addView(preview,ip);
-    empty=text("عکس موردنظرت را انتخاب کن\n\n✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
+    empty=text("عکس موردنظرت را انتخاب کن
+
+✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
     root.addView(frame,new LinearLayout.LayoutParams(-1,dp(270)));
     fileInfo=text("هنوز عکسی انتخاب نشده",12,muted,false);fileInfo.setPadding(dp(4),dp(8),dp(4),dp(8));root.addView(fileInfo);
     section("فیلترهای آماده");
@@ -73,12 +75,15 @@ public class MainActivity extends Activity {
     section("تنظیمات تصویر");
     brightBar=slider("روشنایی",-100,100,0);
     contrastBar=slider("کنتراست",50,200,100);
-    saturationBar=slider("اشباع رنگ",0,200,100);\n    warmthBar=slider("دمای رنگ", -100,100,0);\n    vignetteBar=slider("تیرگی گوشه‌ها",0,100,0);
+    saturationBar=slider("اشباع رنگ",0,200,100);
+    warmthBar=slider("دمای رنگ", -100,100,0);
+    vignetteBar=slider("تیرگی گوشه‌ها",0,100,0);
     section("ابزارها");
     LinearLayout tools=horizontal();
     addTool(tools,"↻ چرخش",()->{rotation=(rotation+90)%360;render();});
     addTool(tools,"▣ برش مربعی",()->cropSquare());
-    addTool(tools,"T افزودن متن",()->addText());\n    addTool(tools,"↔ مقایسه",()->toggleOriginal());
+    addTool(tools,"T افزودن متن",()->addText());
+    addTool(tools,"↔ مقایسه",()->toggleOriginal());
     root.addView(tools);
     LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
     TextView foot=text("پردازش عکس روی خود گوشی انجام می‌شود؛ عکس‌ها به سرور ارسال نمی‌شوند.",11,muted,false);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(14),0,0);root.addView(foot);
@@ -102,7 +107,9 @@ public class MainActivity extends Activity {
   void setControlsEnabled(boolean enabled){
     if(brightBar!=null)brightBar.setEnabled(enabled);
     if(contrastBar!=null)contrastBar.setEnabled(enabled);
-    if(saturationBar!=null)saturationBar.setEnabled(enabled);\n    if(warmthBar!=null)warmthBar.setEnabled(enabled);\n    if(vignetteBar!=null)vignetteBar.setEnabled(enabled);
+    if(saturationBar!=null)saturationBar.setEnabled(enabled);
+    if(warmthBar!=null)warmthBar.setEnabled(enabled);
+    if(vignetteBar!=null)vignetteBar.setEnabled(enabled);
   }
   void pickImage(){
     Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -143,7 +150,8 @@ public class MainActivity extends Activity {
     float t=brightness;float k=contrast;
     float translate=128f*(1-k)+t;
     ColorMatrix extra=new ColorMatrix(new float[]{k,0,0,0,translate,0,k,0,0,translate,0,0,k,0,translate,0,0,0,1,0});
-    cm.postConcat(extra);\n    if(warmth!=0){float w=warmth/100f*28f;cm.postConcat(new ColorMatrix(new float[]{1,0,0,0,w,0,1,0,0,w*.15f,0,0,1,0,-w,0,0,0,1,0}));}
+    cm.postConcat(extra);
+    if(warmth!=0){float w=warmth/100f*28f;cm.postConcat(new ColorMatrix(new float[]{1,0,0,0,w,0,1,0,0,w*.15f,0,0,1,0,-w,0,0,0,1,0}));}
     if(filter==1){cm.setSaturation(0);}
     if(filter==2){cm.postConcat(new ColorMatrix(new float[]{1.08f,0,0,0,8,0,1.00f,0,0,2,0,0,0.90f,0,-5,0,0,0,1,0}));}
     if(filter==3){cm.postConcat(new ColorMatrix(new float[]{0.92f,0,0,0,0,0,1.02f,0,0,0,0,0,1.10f,0,5,0,0,0,1,0}));}
@@ -167,7 +175,8 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("اعمال",(d,w)->{overlayText=input.getText().toString().trim();render();}).show();
   }
   void reset(){if(original==null)return;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
-  void toggleOriginal(){if(original==null)return;showingOriginal=!showingOriginal;preview.setImageBitmap(showingOriginal?original:edited);}\n  void saveImage(){
+  void toggleOriginal(){if(original==null)return;showingOriginal=!showingOriginal;preview.setImageBitmap(showingOriginal?original:edited);}
+  void saveImage(){
     if(edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_TITLE,"PixelLab-"+System.currentTimeMillis()+".jpg");startActivityForResult(i,SAVE_IMAGE);
   }
