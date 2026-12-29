@@ -17,10 +17,10 @@ public class MainActivity extends Activity {
   Bitmap original, edited;
   ImageView preview;
   TextView fileInfo, empty;
-  SeekBar brightBar, contrastBar, saturationBar;
+  SeekBar brightBar, contrastBar, saturationBar, warmthBar, vignetteBar;
   String overlayText="";
   int rotation=0, filter=0;
-  float brightness=0f, contrast=1f, saturation=1f;
+  float brightness=0f, contrast=1f, saturation=1f, warmth=0f, vignette=0f;
   int bg=Color.rgb(13,16,29), panel=Color.rgb(25,30,49), accent=Color.rgb(139,92,246), white=Color.WHITE, muted=Color.rgb(166,174,197);
   LinearLayout root, controls;
 
@@ -72,12 +72,12 @@ public class MainActivity extends Activity {
     section("تنظیمات تصویر");
     brightBar=slider("روشنایی",-100,100,0);
     contrastBar=slider("کنتراست",50,200,100);
-    saturationBar=slider("اشباع رنگ",0,200,100);
+    saturationBar=slider("اشباع رنگ",0,200,100);\n    warmthBar=slider("دمای رنگ", -100,100,0);\n    vignetteBar=slider("تیرگی گوشه‌ها",0,100,0);
     section("ابزارها");
     LinearLayout tools=horizontal();
     addTool(tools,"↻ چرخش",()->{rotation=(rotation+90)%360;render();});
     addTool(tools,"▣ برش مربعی",()->cropSquare());
-    addTool(tools,"T افزودن متن",()->addText());
+    addTool(tools,"T افزودن متن",()->addText());\n    addTool(tools,"↔ مقایسه",()->toggleOriginal());\n    addTool(tools,"↗ اشتراک",()->shareImage());
     root.addView(tools);
     LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
     TextView foot=text("پردازش عکس روی خود گوشی انجام می‌شود؛ عکس‌ها به سرور ارسال نمی‌شوند.",11,muted,false);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(14),0,0);root.addView(foot);
@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
     root.addView(box);
     s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
       public void onProgressChanged(SeekBar b,int p,boolean user){if(!user)return;int val=p+min;
-        if(b==brightBar)brightness=val;else if(b==contrastBar)contrast=val/100f;else saturation=val/100f;
+        if(b==brightBar)brightness=val;else if(b==contrastBar)contrast=val/100f;else if(b==saturationBar)saturation=val/100f;else if(b==warmthBar)warmth=val;else vignette=val/100f;
         render();
       }
       public void onStartTrackingTouch(SeekBar b){}
@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
   void setControlsEnabled(boolean enabled){
     if(brightBar!=null)brightBar.setEnabled(enabled);
     if(contrastBar!=null)contrastBar.setEnabled(enabled);
-    if(saturationBar!=null)saturationBar.setEnabled(enabled);
+    if(saturationBar!=null)saturationBar.setEnabled(enabled);\n    if(warmthBar!=null)warmthBar.setEnabled(enabled);\n    if(vignetteBar!=null)vignetteBar.setEnabled(enabled);
   }
   void pickImage(){
     Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
         BitmapFactory.Options real=new BitmapFactory.Options();real.inSampleSize=sample;real.inPreferredConfig=Bitmap.Config.ARGB_8888;
         InputStream in=getContentResolver().openInputStream(uri);original=BitmapFactory.decodeStream(in,null,real);if(in!=null)in.close();
         if(original==null){toast("خواندن عکس ناموفق بود");return;}
-        rotation=0;filter=0;brightness=0;contrast=1;saturation=1;overlayText="";
+        rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";
         brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);
         fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل");
         empty.setVisibility(View.GONE);setControlsEnabled(true);render();
@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
     float t=brightness;float k=contrast;
     float translate=128f*(1-k)+t;
     ColorMatrix extra=new ColorMatrix(new float[]{k,0,0,0,translate,0,k,0,0,translate,0,0,k,0,translate,0,0,0,1,0});
-    cm.postConcat(extra);
+    cm.postConcat(extra);\n    if(warmth!=0){float w=warmth/100f*28f;cm.postConcat(new ColorMatrix(new float[]{1,0,0,0,w,0,1,0,0,w*.15f,0,0,1,0,-w,0,0,0,1,0}));}
     if(filter==1){cm.setSaturation(0);}
     if(filter==2){cm.postConcat(new ColorMatrix(new float[]{1.08f,0,0,0,8,0,1.00f,0,0,2,0,0,0.90f,0,-5,0,0,0,1,0}));}
     if(filter==3){cm.postConcat(new ColorMatrix(new float[]{0.92f,0,0,0,0,0,1.02f,0,0,0,0,0,1.10f,0,5,0,0,0,1,0}));}
@@ -165,8 +165,8 @@ public class MainActivity extends Activity {
     input.setText(overlayText);
     new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("اعمال",(d,w)->{overlayText=input.getText().toString().trim();render();}).show();
   }
-  void reset(){if(original==null)return;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);render();}
-  void saveImage(){
+  void reset(){if(original==null)return;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
+  void toggleOriginal(){if(original==null)return;if(preview.getDrawable()!=null && preview.getDrawable().getBitmap()==edited)preview.setImageBitmap(original);else preview.setImageBitmap(edited);}\n  void shareImage(){if(edited==null){toast("ابتدا عکس انتخاب کن");return;}try{File file=new File(getCacheDir(),"pixel-lab-share.jpg");FileOutputStream out=new FileOutputStream(file);edited.compress(Bitmap.CompressFormat.JPEG,92,out);out.close();Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".provider",file);Intent send=new Intent(Intent.ACTION_SEND);send.setType("image/jpeg");send.putExtra(Intent.EXTRA_STREAM,uri);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(send,"اشتراک عکس"));}catch(Exception e){toast("اشتراک‌گذاری در دسترس نیست");}}\n  void saveImage(){
     if(edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_TITLE,"PixelLab-"+System.currentTimeMillis()+".jpg");startActivityForResult(i,SAVE_IMAGE);
   }
