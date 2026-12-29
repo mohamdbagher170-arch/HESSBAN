@@ -1,148 +1,230 @@
 package ir.hessban.lab;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
-import android.content.Context;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
-import android.hardware.SensorManager;
+import android.os.Handler;
 import android.graphics.Typeface;
+import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
-import java.util.Locale;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
 
-public class MainActivity extends Activity implements SensorEventListener {
-    private LinearLayout root;
-    private SensorManager sensorManager;
-    private TextView sensorText;
-    private Sensor accelerometer, lightSensor, magneticSensor;
-    private float ax, ay, az, lux, mx, my, mz;
-    private boolean hasAccel, hasLight, hasMag;
+public class MainActivity extends Activity {
+    private LinearLayout root, taskList;
+    private EditText taskInput, noteInput;
+    private TextView timerText, summaryText, noteStatus;
+    private SharedPreferences prefs;
+    private ArrayList<String> tasks = new ArrayList<>();
+    private ArrayList<Boolean> done = new ArrayList<>();
+    private Handler handler = new Handler();
+    private int seconds = 25 * 60;
+    private boolean running = false;
+    private Runnable ticker;
 
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        sensorManager = (SensorManager)getSystemService(Context.SENSOR_SERVICE);
-        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-        lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
-        magneticSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
-        hasAccel = accelerometer != null; hasLight = lightSensor != null; hasMag = magneticSensor != null;
-        buildScreen();
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("hamrahe_dars", MODE_PRIVATE);
+        loadTasks();
+        build();
     }
 
-    private void buildScreen() {
+    private void build() {
         ScrollView scroll = new ScrollView(this);
         root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(20, 22, 20, 28);
-        root.setBackgroundColor(0xFFF2F6F8);
+        root.setOrientation(1);
+        root.setPadding(18, 22, 18, 30);
+        root.setBackgroundColor(Color.rgb(243,247,250));
         scroll.addView(root);
         setContentView(scroll);
 
         TextView title = new TextView(this);
-        title.setText("حس‌بان | آزمایشگاه علمی همراه");
-        title.setTextSize(24); title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(0xFF123B52); title.setGravity(Gravity.CENTER);
-        root.addView(title, match());
-        TextView sub = new TextView(this);
-        sub.setText("اندازه‌گیری، محاسبه و تحلیل داده — کاملاً آفلاین");
-        sub.setTextSize(14); sub.setTextColor(0xFF526875); sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0,8,0,18); root.addView(sub, match());
+        title.setText("همراه‌درس");
+        title.setTextSize(30);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(Color.rgb(20,65,90));
+        title.setGravity(Gravity.CENTER);
+        root.addView(title, params());
+        TextView subtitle = new TextView(this);
+        subtitle.setText("برنامه‌ریز درس، تکلیف و تمرکز | کاملاً آفلاین");
+        subtitle.setTextSize(14);
+        subtitle.setTextColor(Color.rgb(80,100,115));
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0,6,0,18);
+        root.addView(subtitle, params());
 
-        addHeader("۱) حسگرهای گوشی");
-        sensorText = new TextView(this);
-        sensorText.setTextSize(16); sensorText.setTextColor(0xFF183746);
-        sensorText.setPadding(16,16,16,16); sensorText.setBackgroundColor(0xFFFFFFFF);
-        root.addView(sensorText, match());
-        updateSensorText();
-        addHeader("۲) محاسبه‌گرهای علمی");
-        addCalculator("چگالی", "جرم (گرم)", "حجم (سانتی‌متر مکعب)", 0);
-        addCalculator("سرعت", "مسافت (متر)", "زمان (ثانیه)", 1);
-        addCalculator("درصد تغییر", "مقدار اولیه", "مقدار نهایی", 2);
-        addHeader("۳) تحلیل مجموعه داده");
-        addDataAnalyzer();
-        TextView foot = new TextView(this);
-        foot.setText("حس‌بان نسخه ۱.۰ | داده‌ها فقط روی همین دستگاه پردازش می‌شوند.");
-        foot.setTextColor(0xFF607782); foot.setGravity(Gravity.CENTER);
-        foot.setPadding(0,22,0,0); root.addView(foot, match());
+        header("کارهای درسی من");
+        summaryText = new TextView(this);
+        summaryText.setTextColor(Color.rgb(30,75,90));
+        summaryText.setTextSize(14);
+        summaryText.setPadding(4,4,4,10);
+        root.addView(summaryText, params());
+
+        taskInput = new EditText(this);
+        taskInput.setSingleLine(true);
+        taskInput.setTextSize(16);
+        taskInput.setHint("مثلاً: حل تمرین ریاضی");
+        taskInput.setPadding(14,8,14,8);
+        taskInput.setBackgroundColor(Color.WHITE);
+        root.addView(taskInput, params());
+
+        Button add = button("＋ افزودن کار");
+        add.setOnClickListener(v -> addTask());
+        taskList = new LinearLayout(this);
+        taskList.setOrientation(1);
+        LinearLayout.LayoutParams listParams = params();
+        listParams.topMargin = 8;
+        root.addView(taskList, listParams);
+        renderTasks();
+
+        header("یادداشت سریع");
+        noteInput = new EditText(this);
+        noteInput.setGravity(Gravity.TOP);
+        noteInput.setMinLines(4);
+        noteInput.setTextSize(15);
+        noteInput.setHint("نکته‌های کلاس، فرمول‌ها یا یادآوری‌ها...");
+        noteInput.setPadding(12,10,12,10);
+        noteInput.setBackgroundColor(Color.WHITE);
+        noteInput.setText(prefs.getString("notes",""));
+        root.addView(noteInput, params());
+        Button save = button("ذخیره یادداشت");
+        save.setOnClickListener(v -> {
+            prefs.edit().putString("notes", noteInput.getText().toString()).apply();
+            noteStatus.setText("یادداشت روی گوشی ذخیره شد.");
+        });
+        noteStatus = new TextView(this);
+        noteStatus.setTextColor(Color.rgb(25,120,85));
+        noteStatus.setTextSize(13);
+        root.addView(noteStatus, params());
+
+        header("زمان تمرکز");
+        TextView explain = new TextView(this);
+        explain.setText("۲۵ دقیقه تمرکز و سپس استراحت کوتاه");
+        explain.setTextColor(Color.rgb(80,100,115));
+        root.addView(explain, params());
+        timerText = new TextView(this);
+        timerText.setText("25:00");
+        timerText.setTextSize(42);
+        timerText.setTypeface(null, Typeface.BOLD);
+        timerText.setTextColor(Color.rgb(20,85,100));
+        timerText.setGravity(Gravity.CENTER);
+        timerText.setPadding(0,10,0,10);
+        root.addView(timerText, params());
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(0);
+        Button start = smallButton("شروع / توقف");
+        Button reset = smallButton("شروع دوباره");
+        row.addView(start, new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(reset, new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(row, params());
+        start.setOnClickListener(v -> toggleTimer());
+        reset.setOnClickListener(v -> resetTimer());
+
+        TextView footer = new TextView(this);
+        footer.setText("اطلاعات فقط روی همین گوشی می‌ماند؛ برای استفاده نیازی به اینترنت نیست.");
+        footer.setGravity(Gravity.CENTER);
+        footer.setTextColor(Color.GRAY);
+        footer.setTextSize(12);
+        footer.setPadding(0,24,0,0);
+        root.addView(footer, params());
     }
 
-    private LinearLayout.LayoutParams match() {
-        return new LinearLayout.LayoutParams(-1, -2);
+    private LinearLayout.LayoutParams params() { return new LinearLayout.LayoutParams(-1,-2); }
+    private void header(String s) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(20); t.setTypeface(null,Typeface.BOLD);
+        t.setTextColor(Color.rgb(22,105,112)); t.setPadding(2,22,2,10);
+        root.addView(t,params());
     }
-    private void addHeader(String text) {
-        TextView h = new TextView(this); h.setText(text); h.setTextSize(19);
-        h.setTypeface(null, Typeface.BOLD); h.setTextColor(0xFF176B72);
-        h.setPadding(2,22,2,10); root.addView(h, match());
+    private Button button(String s) {
+        Button b = new Button(this); b.setText(s); b.setAllCaps(false);
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(25,115,125)));
+        LinearLayout.LayoutParams p=params(); p.topMargin=8; root.addView(b,p); return b;
     }
-    private EditText input(String hint) {
-        EditText e = new EditText(this); e.setSingleLine(true); e.setTextSize(15);
-        e.setHint(hint); e.setInputType(8194);
-        e.setPadding(12,4,12,4); e.setBackgroundColor(0xFFFFFFFF);
-        LinearLayout.LayoutParams p = match(); p.bottomMargin = 8; root.addView(e,p); return e;
+    private Button smallButton(String s) {
+        Button b = new Button(this); b.setText(s); b.setAllCaps(false);
+        b.setTextSize(13);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(220,235,239)));
+        b.setTextColor(Color.rgb(20,70,85)); return b;
     }
-    private Button button(String text) {
-        Button b = new Button(this); b.setText(text); b.setAllCaps(false);
-        b.setTextColor(0xFFFFFFFF); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF176B72));
-        LinearLayout.LayoutParams p = match(); p.bottomMargin = 8; root.addView(b,p); return b;
+    private void addTask() {
+        String s=taskInput.getText().toString().trim();
+        if(s.isEmpty()) { taskInput.setError("نام کار را بنویس"); return; }
+        tasks.add(s); done.add(false); taskInput.setText("");
+        saveTasks(); renderTasks();
     }
-    private void addCalculator(String name, String first, String second, int mode) {
-        TextView label = new TextView(this); label.setText(name); label.setTextSize(16);
-        label.setTypeface(null,Typeface.BOLD); label.setTextColor(0xFF183746); root.addView(label,match());
-        EditText a = input(first), b = input(second);
-        TextView result = new TextView(this); result.setTextSize(15); result.setTextColor(0xFF123B52);
-        result.setPadding(8,6,8,10); root.addView(result,match());
-        Button calc = button("محاسبه " + name);
-        calc.setOnClickListener(v -> {
-            try {
-                double x = Double.parseDouble(a.getText().toString().trim());
-                double y = Double.parseDouble(b.getText().toString().trim());
-                double z;
-                if (mode == 0) { if (y == 0) throw new ArithmeticException(); z=x/y; }
-                else if (mode == 1) { if (y == 0) throw new ArithmeticException(); z=x/y; }
-                else { if (x == 0) throw new ArithmeticException(); z=((y-x)/Math.abs(x))*100.0; }
-                String unit = mode==0 ? " گرم بر سانتی‌متر مکعب" : mode==1 ? " متر بر ثانیه" : " درصد";
-                result.setText("نتیجه: " + String.format(Locale.US,"%.4f",z) + unit);
-            } catch (Exception ex) { result.setText("لطفاً عدد معتبر وارد کنید و مخرج صفر نباشد."); }
-        });
+    private void renderTasks() {
+        if(taskList==null) return;
+        taskList.removeAllViews();
+        int finished=0;
+        for(int i=0;i<tasks.size();i++) if(done.get(i)) finished++;
+        summaryText.setText("کل کارها: "+tasks.size()+"   |   انجام‌شده: "+finished);
+        for(int i=0;i<tasks.size();i++) {
+            final int index=i;
+            LinearLayout card=new LinearLayout(this);
+            card.setOrientation(0); card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(10,4,4,4); card.setBackgroundColor(Color.WHITE);
+            LinearLayout.LayoutParams cp=params(); cp.bottomMargin=6; taskList.addView(card,cp);
+            CheckBox check=new CheckBox(this);
+            check.setChecked(done.get(i));
+            check.setText(tasks.get(i));
+            check.setTextSize(15);
+            check.setTextColor(done.get(i)?Color.GRAY:Color.rgb(35,55,70));
+            card.addView(check,new LinearLayout.LayoutParams(0,-2,1));
+            check.setOnCheckedChangeListener((button, checked)->{
+                done.set(index,checked); saveTasks(); renderTasks();
+            });
+            Button del=new Button(this); del.setText("حذف"); del.setTextSize(11); del.setAllCaps(false);
+            card.addView(del,new LinearLayout.LayoutParams(-2,-2));
+            del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("این کار حذف شود؟")
+                .setNegativeButton("نه",null).setPositiveButton("حذف",(d,w)->{
+                    tasks.remove(index); done.remove(index); saveTasks(); renderTasks();
+                }).show());
+        }
     }
-    private void addDataAnalyzer() {
-        EditText values = input("اعداد را با ویرگول جدا کنید؛ مثال: 12, 15, 18, 20");
-        TextView result = new TextView(this); result.setTextColor(0xFF183746);
-        result.setTextSize(15); result.setPadding(8,6,8,12); root.addView(result,match());
-        Button analyze = button("تحلیل داده‌ها");
-        analyze.setOnClickListener(v -> {
-            try {
-                String[] parts = values.getText().toString().split("[,،\\s]+");
-                double sum=0,min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY; int n=0;
-                for(String part:parts) if(!part.trim().isEmpty()) {
-                    double d=Double.parseDouble(part.trim()); sum+=d; min=Math.min(min,d); max=Math.max(max,d); n++;
-                }
-                if(n==0) throw new Exception();
-                result.setText(String.format(Locale.US,"تعداد: %d\nمیانگین: %.3f\nکمینه: %.3f\nبیشینه: %.3f\nدامنه: %.3f",n,sum/n,min,max,max-min));
-            } catch(Exception ex) { result.setText("ورودی نامعتبر است؛ فقط عدد وارد کنید."); }
-        });
+    private void saveTasks() {
+        try {
+            JSONArray a=new JSONArray();
+            for(int i=0;i<tasks.size();i++) {
+                JSONObject o=new JSONObject(); o.put("name",tasks.get(i)); o.put("done",done.get(i)); a.put(o);
+            }
+            prefs.edit().putString("tasks",a.toString()).apply();
+        } catch(Exception ignored) {}
     }
-    private void updateSensorText() {
-        if(sensorText==null) return;
-        String s = "شتاب‌سنج: " + (hasAccel ? String.format(Locale.US,"X %.2f | Y %.2f | Z %.2f m/s²",ax,ay,az) : "در گوشی موجود نیست")
-            + "\n\nنور: " + (hasLight ? String.format(Locale.US,"%.1f لوکس",lux) : "در گوشی موجود نیست")
-            + "\n\nمیدان مغناطیسی: " + (hasMag ? String.format(Locale.US,"X %.1f | Y %.1f | Z %.1f µT",mx,my,mz) : "در گوشی موجود نیست");
-        sensorText.setText(s);
+    private void loadTasks() {
+        try {
+            JSONArray a=new JSONArray(prefs.getString("tasks","[]"));
+            for(int i=0;i<a.length();i++) {
+                JSONObject o=a.getJSONObject(i); tasks.add(o.getString("name")); done.add(o.getBoolean("done"));
+            }
+        } catch(Exception ignored) {}
     }
-    @Override protected void onResume() {
-        super.onResume();
-        if(hasAccel) sensorManager.registerListener(this,accelerometer,SensorManager.SENSOR_DELAY_UI);
-        if(hasLight) sensorManager.registerListener(this,lightSensor,SensorManager.SENSOR_DELAY_UI);
-        if(hasMag) sensorManager.registerListener(this,magneticSensor,SensorManager.SENSOR_DELAY_UI);
+    private void toggleTimer() {
+        if(running) { handler.removeCallbacks(ticker); running=false; return; }
+        running=true;
+        ticker=new Runnable(){ public void run(){
+            if(!running) return;
+            seconds--;
+            timerText.setText(String.format(java.util.Locale.US,"%02d:%02d",seconds/60,seconds%60));
+            if(seconds<=0) {
+                running=false;
+                timerText.setText("زمان استراحت!");
+                new AlertDialog.Builder(MainActivity.this).setMessage("آفرین! یک نوبت تمرکز تمام شد.")
+                    .setPositiveButton("باشه",null).show();
+            } else handler.postDelayed(this,1000);
+        }};
+        handler.postDelayed(ticker,1000);
     }
-    @Override protected void onPause() { super.onPause(); sensorManager.unregisterListener(this); }
-    @Override public void onSensorChanged(SensorEvent e) {
-        if(e.sensor.getType()==Sensor.TYPE_ACCELEROMETER){ax=e.values[0];ay=e.values[1];az=e.values[2];}
-        else if(e.sensor.getType()==Sensor.TYPE_LIGHT) lux=e.values[0];
-        else if(e.sensor.getType()==Sensor.TYPE_MAGNETIC_FIELD){mx=e.values[0];my=e.values[1];mz=e.values[2];}
-        updateSensorText();
+    private void resetTimer() {
+        running=false; handler.removeCallbacks(ticker);
+        seconds=25*60; timerText.setText("25:00");
     }
-    @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
+    @Override protected void onDestroy() {
+        running=false; handler.removeCallbacksAndMessages(null); super.onDestroy();
+    }
 }
