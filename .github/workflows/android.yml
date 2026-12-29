@@ -18,11 +18,24 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Build optimized APK
         run: gradle assembleDebug
+      - name: Enforce 5 MB APK limit
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          if [ "$SIZE" -gt 5242880 ]; then
+            echo "APK exceeds the 5 MB limit."
+            exit 1
+          fi
+          echo "APK is within the 5 MB limit."
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HESSBAN-debug-apk
+          name: Faradres-under-5MB
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
