@@ -98,8 +98,8 @@ public class MainActivity extends Activity {
     addTool(editRow,"چرخش لایه",()->rotateLayer());
     addTool(editRow,"حذف لایه",()->removeLayer());
     root.addView(editRow);
-    Button frame=button("▧ انتخاب قاب و حاشیه"); frame.setOnClickListener(v->chooseFrame());
-    root.addView(frame,new LinearLayout.LayoutParams(-1,dp(46)));
+    Button frameButton=button("▧ انتخاب قاب و حاشیه"); frameButton.setOnClickListener(v->chooseFrame());
+    root.addView(frameButton,new LinearLayout.LayoutParams(-1,dp(46)));
     section("ابزارها");
     LinearLayout tools=horizontal();
     addTool(tools,"↻ چرخش",()->{rotation=(rotation+90)%360;render();});
