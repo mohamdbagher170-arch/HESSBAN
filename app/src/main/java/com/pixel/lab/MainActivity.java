@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
     LinearLayout tools=horizontal();
     addTool(tools,"↻ چرخش",()->{rotation=(rotation+90)%360;render();});
     addTool(tools,"▣ برش مربعی",()->cropSquare());
-    addTool(tools,"T افزودن متن",()->addText());\n    addTool(tools,"↔ مقایسه",()->toggleOriginal());\n    addTool(tools,"↗ اشتراک",()->shareImage());
+    addTool(tools,"T افزودن متن",()->addText());\n    addTool(tools,"↔ مقایسه",()->toggleOriginal());
     root.addView(tools);
     LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
     TextView foot=text("پردازش عکس روی خود گوشی انجام می‌شود؛ عکس‌ها به سرور ارسال نمی‌شوند.",11,muted,false);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(14),0,0);root.addView(foot);
@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("اعمال",(d,w)->{overlayText=input.getText().toString().trim();render();}).show();
   }
   void reset(){if(original==null)return;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
-  void toggleOriginal(){if(original==null)return;if(preview.getDrawable()!=null && preview.getDrawable().getBitmap()==edited)preview.setImageBitmap(original);else preview.setImageBitmap(edited);}\n  void shareImage(){if(edited==null){toast("ابتدا عکس انتخاب کن");return;}try{File file=new File(getCacheDir(),"pixel-lab-share.jpg");FileOutputStream out=new FileOutputStream(file);edited.compress(Bitmap.CompressFormat.JPEG,92,out);out.close();Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".provider",file);Intent send=new Intent(Intent.ACTION_SEND);send.setType("image/jpeg");send.putExtra(Intent.EXTRA_STREAM,uri);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(send,"اشتراک عکس"));}catch(Exception e){toast("اشتراک‌گذاری در دسترس نیست");}}\n  void saveImage(){
+  void toggleOriginal(){if(original==null)return;if(preview.getDrawable()!=null && preview.getDrawable().getBitmap()==edited)preview.setImageBitmap(original);else preview.setImageBitmap(edited);}\n  void saveImage(){
     if(edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_TITLE,"PixelLab-"+System.currentTimeMillis()+".jpg");startActivityForResult(i,SAVE_IMAGE);
   }
