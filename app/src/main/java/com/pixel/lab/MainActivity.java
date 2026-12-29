@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
   SeekBar brightBar, contrastBar, saturationBar, warmthBar, vignetteBar;
   String overlayText="";
   int rotation=0, filter=0;
+  boolean showingOriginal=false;
   float brightness=0f, contrast=1f, saturation=1f, warmth=0f, vignette=0f;
   int bg=Color.rgb(13,16,29), panel=Color.rgb(25,30,49), accent=Color.rgb(139,92,246), white=Color.WHITE, muted=Color.rgb(166,174,197);
   LinearLayout root, controls;
@@ -152,7 +153,7 @@ public class MainActivity extends Activity {
     if(!overlayText.isEmpty()){Paint tp=new Paint(3);tp.setColor(Color.WHITE);tp.setTextSize(Math.max(28,out.getWidth()/18f));tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));tp.setShadowLayer(5,2,2,Color.BLACK);c.drawText(overlayText,dp(18),out.getHeight()-dp(28),tp);}
     if(b!=src)b.recycle();return out;
   }
-  void render(){if(original==null)return;Bitmap next=transform(original);if(edited!=null&&edited!=original)edited.recycle();edited=next;preview.setImageBitmap(edited);}
+  void render(){if(original==null)return;showingOriginal=false;Bitmap next=transform(original);if(edited!=null&&edited!=original)edited.recycle();edited=next;preview.setImageBitmap(edited);}
   void cropSquare(){
     if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);
     int size=Math.min(base.getWidth(),base.getHeight());int x=(base.getWidth()-size)/2,y=(base.getHeight()-size)/2;
@@ -166,7 +167,7 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("اعمال",(d,w)->{overlayText=input.getText().toString().trim();render();}).show();
   }
   void reset(){if(original==null)return;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
-  void toggleOriginal(){if(original==null)return;if(preview.getDrawable()!=null && preview.getDrawable().getBitmap()==edited)preview.setImageBitmap(original);else preview.setImageBitmap(edited);}\n  void saveImage(){
+  void toggleOriginal(){if(original==null)return;showingOriginal=!showingOriginal;preview.setImageBitmap(showingOriginal?original:edited);}\n  void saveImage(){
     if(edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_TITLE,"PixelLab-"+System.currentTimeMillis()+".jpg");startActivityForResult(i,SAVE_IMAGE);
   }
