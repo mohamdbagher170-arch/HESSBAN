@@ -61,9 +61,7 @@ public class MainActivity extends Activity {
     FrameLayout frame=new FrameLayout(this); frame.setBackground(shape(panel,22)); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this); preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setAdjustViewBounds(true);
     FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);ip.setMargins(dp(8),dp(8),dp(8),dp(8));frame.addView(preview,ip);
-    empty=text("عکس موردنظرت را انتخاب کن
-
-✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
+    empty=text("عکس موردنظرت را انتخاب کن\\n\\n✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
     root.addView(frame,new LinearLayout.LayoutParams(-1,dp(270)));
     fileInfo=text("هنوز عکسی انتخاب نشده",12,muted,false);fileInfo.setPadding(dp(4),dp(8),dp(4),dp(8));root.addView(fileInfo);
     section("فیلترهای آماده");
