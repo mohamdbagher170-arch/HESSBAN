@@ -18,7 +18,7 @@ import android.util.Base64;
 public class MainActivity extends Activity {
   static final int PICK_IMAGE=10, SAVE_IMAGE=11, PICK_LAYER=12;
   static class Layer { Bitmap bitmap; String sticker; float x=.5f,y=.5f,scale=.28f,angle=0; Layer(Bitmap b){bitmap=b;} Layer(String e){sticker=e;} }
-  ArrayList<Layer> layers=new ArrayList<>(); int selectedLayer=-1, frameStyle=0;
+  ArrayList<Layer> layers=new ArrayList<>(); ArrayList<Path> strokes=new ArrayList<>(); Path activeStroke; boolean drawMode=false, mirrored=false; int selectedLayer=-1, frameStyle=0;
   Bitmap original, edited;
   ImageView preview;
   TextView fileInfo, empty;
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
     FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this){float downX,downY;boolean dragging=false;
       @Override public boolean onTouchEvent(android.view.MotionEvent e){
-        if(layers.isEmpty())return super.onTouchEvent(e);
+        if(drawMode){\n        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));strokes.add(activeStroke);invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_UP){activeStroke=null;return true;}\n        return true;\n      }\n      if(layers.isEmpty())return super.onTouchEvent(e);
         if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();dragging=true;return true;}
         if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&dragging&&selectedLayer>=0){
           float dx=(e.getX()-downX)/Math.max(1,getWidth()),dy=(e.getY()-downY)/Math.max(1,getHeight());downX=e.getX();downY=e.getY();Layer l=layers.get(selectedLayer);l.x=Math.max(0,Math.min(1,l.x+dx));l.y=Math.max(0,Math.min(1,l.y+dy));render();return true;
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
         BitmapFactory.Options real=new BitmapFactory.Options();real.inSampleSize=sample;real.inPreferredConfig=Bitmap.Config.ARGB_8888;
         InputStream in=getContentResolver().openInputStream(uri);original=BitmapFactory.decodeStream(in,null,real);if(in!=null)in.close();
         if(original==null){toast("خواندن عکس ناموفق بود");return;}
-        rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";clearLayers();frameStyle=0;
+        rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";clearLayers();strokes.clear();drawMode=false;mirrored=false;frameStyle=0;
         brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);
         fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل");
         empty.setVisibility(View.GONE);setControlsEnabled(true);render();
@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
     if(filter==3){cm.postConcat(new ColorMatrix(new float[]{0.92f,0,0,0,0,0,1.02f,0,0,0,0,0,1.10f,0,5,0,0,0,1,0}));}
     if(filter==4){cm.postConcat(new ColorMatrix(new float[]{1.25f,0,0,0,-20,0,1.25f,0,0,-20,0,0,1.25f,0,-20,0,0,0,1,0}));}
     if(filter==5){cm.postConcat(new ColorMatrix(new float[]{1.08f,0,0,0,15,0,1.08f,0,0,15,0,0,1.08f,0,15,0,0,0,1,0}));}
-    p.setColorFilter(new ColorMatrixColorFilter(cm));c.drawBitmap(b,0,0,p);p.setColorFilter(null);
+    p.setColorFilter(new ColorMatrixColorFilter(cm));if(mirrored){c.save();c.scale(-1,1,out.getWidth()/2f,out.getHeight()/2f);c.drawBitmap(b,0,0,p);c.restore();}else c.drawBitmap(b,0,0,p);p.setColorFilter(null);
     for(Layer layer:layers){
       float cx=out.getWidth()*layer.x, cy=out.getHeight()*layer.y;
       c.save();c.translate(cx,cy);c.rotate(layer.angle);
@@ -222,7 +222,7 @@ public class MainActivity extends Activity {
       c.drawRect(fp.getStrokeWidth()/2,fp.getStrokeWidth()/2,out.getWidth()-fp.getStrokeWidth()/2,out.getHeight()-fp.getStrokeWidth()/2,fp);
       if(frameStyle==3){fp.setStrokeWidth(Math.max(2,out.getWidth()*.008f));fp.setColor(Color.WHITE);c.drawRect(out.getWidth()*.045f,out.getHeight()*.045f,out.getWidth()*.955f,out.getHeight()*.955f,fp);}
     }
-    if(vignette>0){Paint vp=new Paint(3);RadialGradient rg=new RadialGradient(out.getWidth()/2f,out.getHeight()/2f,Math.max(out.getWidth(),out.getHeight())*.72f,new int[]{Color.TRANSPARENT,Color.argb((int)(vignette*170),0,0,0)},null,Shader.TileMode.CLAMP);vp.setShader(rg);c.drawRect(0,0,out.getWidth(),out.getHeight(),vp);}
+    if(!strokes.isEmpty()){c.save();c.scale(out.getWidth(),out.getHeight());Paint dp=new Paint(3);dp.setColor(Color.WHITE);dp.setStyle(Paint.Style.STROKE);dp.setStrokeWidth(Math.max(.004f,.0035f));dp.setStrokeCap(Paint.Cap.ROUND);dp.setStrokeJoin(Paint.Join.ROUND);dp.setAntiAlias(true);for(Path path:strokes)c.drawPath(path,dp);c.restore();}\n    if(vignette>0){Paint vp=new Paint(3);RadialGradient rg=new RadialGradient(out.getWidth()/2f,out.getHeight()/2f,Math.max(out.getWidth(),out.getHeight())*.72f,new int[]{Color.TRANSPARENT,Color.argb((int)(vignette*170),0,0,0)},null,Shader.TileMode.CLAMP);vp.setShader(rg);c.drawRect(0,0,out.getWidth(),out.getHeight(),vp);}
     if(!overlayText.isEmpty()){Paint tp=new Paint(3);tp.setColor(Color.WHITE);tp.setTextSize(Math.max(28,out.getWidth()/18f));tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));tp.setShadowLayer(5,2,2,Color.BLACK);c.drawText(overlayText,dp(18),out.getHeight()-dp(28),tp);}
     if(b!=src)b.recycle();return out;
   }
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
     original=cropped;rotation=0;render();fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل • برش مربعی");
   }
   Matrix rotateMatrix(){Matrix m=new Matrix();m.postRotate(rotation);return m;}
-  void pickLayer(){
+  void toggleDrawMode(){drawMode=!drawMode;toast(drawMode?"حالت نقاشی روشن است؛ روی عکس بکش":"حالت نقاشی خاموش شد");}\n  void cropRatio(int rw,int rh){\n    if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);\n    int w=base.getWidth(),h=base.getHeight();float target=(float)rw/rh;int cw=w,ch=h;\n    if((float)w/h>target)cw=Math.max(1,(int)(h*target));else ch=Math.max(1,(int)(w/target));\n    int x=(w-cw)/2,y=(h-ch)/2;Bitmap cropped=Bitmap.createBitmap(base,x,y,cw,ch);if(base!=original)base.recycle();\n    if(original!=cropped&&!original.isRecycled())original.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(cw+" × "+ch+" پیکسل • برش "+rw+":"+rh);\n  }\n  void pickLayer(){
     if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_LAYER);
   }
@@ -256,7 +256,7 @@ public class MainActivity extends Activity {
     input.setText(overlayText);
     new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("اعمال",(d,w)->{overlayText=input.getText().toString().trim();render();}).show();
   }
-  void reset(){if(original==null)return;clearLayers();frameStyle=0;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
+  void reset(){if(original==null)return;clearLayers();strokes.clear();drawMode=false;mirrored=false;frameStyle=0;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
   void toggleOriginal(){if(original==null)return;showingOriginal=!showingOriginal;preview.setImageBitmap(showingOriginal?original:edited);}
   void saveImage(){
     if(edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
