@@ -11,6 +11,9 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import java.io.*;
 import java.util.*;
+import java.net.*;
+import org.json.*;
+import android.util.Base64;
 
 public class MainActivity extends Activity {
   static final int PICK_IMAGE=10, SAVE_IMAGE=11, PICK_LAYER=12;
@@ -21,6 +24,8 @@ public class MainActivity extends Activity {
   TextView fileInfo, empty;
   SeekBar brightBar, contrastBar, saturationBar, warmthBar, vignetteBar;
   String overlayText="";
+  String geminiApiKey=null;
+  ProgressDialog aiProgress;
   int rotation=0, filter=0;
   boolean showingOriginal=false;
   float brightness=0f, contrast=1f, saturation=1f, warmth=0f, vignette=0f;
@@ -60,6 +65,14 @@ public class MainActivity extends Activity {
     top.addView(open,new LinearLayout.LayoutParams(0,dp(48),1));
     Button save=button("ذخیره خروجی"); save.setOnClickListener(v->saveImage());
     LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(48),1);sp.leftMargin=dp(8);top.addView(save,sp);root.addView(top);
+    LinearLayout aiRow=horizontal();
+    Button aiAnalyze=button("✦ تحلیل هوشمند عکس");
+    aiAnalyze.setOnClickListener(v->analyzeWithAi());
+    aiRow.addView(aiAnalyze,new LinearLayout.LayoutParams(0,dp(48),1));
+    Button aiKey=button("تنظیم کلید AI");
+    LinearLayout.LayoutParams akp=new LinearLayout.LayoutParams(0,dp(48),1);akp.leftMargin=dp(8);aiRow.addView(aiKey,akp);
+    aiKey.setOnClickListener(v->showAiKeyDialog());
+    root.addView(aiRow);
     FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this){float downX,downY;boolean dragging=false;
       @Override public boolean onTouchEvent(android.view.MotionEvent e){
@@ -249,6 +262,77 @@ public class MainActivity extends Activity {
     if(edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_TITLE,"PixelLab-"+System.currentTimeMillis()+".jpg");startActivityForResult(i,SAVE_IMAGE);
   }
+
+  void showAiKeyDialog(){
+    EditText input=new EditText(this);
+    input.setSingleLine(true);
+    input.setHint("Gemini API Key را وارد کن");
+    input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+    if(geminiApiKey!=null)input.setText(geminiApiKey);
+    TextView note=text("کلید فقط تا زمان بسته‌شدن برنامه در حافظه می‌ماند و داخل APK یا GitHub ذخیره نمی‌شود. برای دریافت کلید باید از Google AI Studio استفاده کنی.",12,muted,false);
+    LinearLayout box=vertical();box.setPadding(dp(18),dp(8),dp(18),dp(4));box.addView(note);box.addView(input);
+    new AlertDialog.Builder(this).setTitle("اتصال Gemini AI").setView(box)
+      .setNegativeButton("لغو",null)
+      .setPositiveButton("ذخیره موقت",(d,w)->{
+        String key=input.getText().toString().trim();
+        if(key.length()<20){toast("کلید واردشده معتبر به نظر نمی‌رسد");return;}
+        geminiApiKey=key;toast("کلید فقط برای این نوبت آماده شد");
+      }).show();
+  }
+  void analyzeWithAi(){
+    if(original==null||edited==null){toast("ابتدا یک عکس انتخاب کن");return;}
+    if(geminiApiKey==null||geminiApiKey.trim().isEmpty()){showAiKeyDialog();return;}
+    final Bitmap source=edited;
+    aiProgress=new ProgressDialog(this);aiProgress.setMessage("هوش مصنوعی در حال بررسی عکس است…");aiProgress.setCancelable(false);aiProgress.show();
+    new Thread(()->{
+      HttpURLConnection conn=null;
+      try{
+        int max=1280;float scale=Math.min(1f,Math.min((float)max/source.getWidth(),(float)max/source.getHeight()));
+        Bitmap send=scale<1f?Bitmap.createScaledBitmap(source,Math.max(1,(int)(source.getWidth()*scale)),Math.max(1,(int)(source.getHeight()*scale)),true):source;
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        send.compress(Bitmap.CompressFormat.JPEG,82,bytes);
+        if(send!=source)send.recycle();
+        String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
+        JSONObject imagePart=new JSONObject();imagePart.put("mimeType","image/jpeg");imagePart.put("data",encoded);
+        JSONObject inline=new JSONObject();inline.put("inlineData",imagePart);
+        JSONObject prompt=new JSONObject();prompt.put("text","این تصویر را به فارسی تحلیل کن. اشیای قابل مشاهده، حیوانات یا افراد (بدون حدس هویت)، رنگ‌های غالب، عناصر و ترکیب‌بندی را فهرست کن. اگر گونه جانوری را با اطمینان نمی‌دانی، عدم قطعیت را واضح بگو. چیزی را که در تصویر نیست اختراع نکن. پاسخ را با عنوان‌های کوتاه و خوانا ارائه کن.");
+        JSONArray parts=new JSONArray();parts.put(prompt);parts.put(inline);
+        JSONObject content=new JSONObject();content.put("parts",parts);
+        JSONArray contents=new JSONArray();contents.put(content);
+        JSONObject body=new JSONObject();body.put("contents",contents);
+        JSONObject gen=new JSONObject();gen.put("temperature",0.2);gen.put("maxOutputTokens",700);body.put("generationConfig",gen);
+        URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+        conn=(HttpURLConnection)url.openConnection();conn.setRequestMethod("POST");conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setDoOutput(true);
+        conn.setRequestProperty("Content-Type","application/json; charset=UTF-8");
+        conn.setRequestProperty("x-goog-api-key",geminiApiKey);
+        byte[] payload=body.toString().getBytes("UTF-8");conn.setFixedLengthStreamingMode(payload.length);
+        OutputStream os=conn.getOutputStream();os.write(payload);os.flush();os.close();
+        int status=conn.getResponseCode();
+        InputStream responseStream=status>=200&&status<300?conn.getInputStream():conn.getErrorStream();
+        ByteArrayOutputStream responseBytes=new ByteArrayOutputStream();
+        if(responseStream!=null){byte[] buf=new byte[4096];int n;while((n=responseStream.read(buf))!=-1)responseBytes.write(buf,0,n);responseStream.close();}
+        String response=new String(responseBytes.toByteArray(),"UTF-8");
+        if(status<200||status>=300){
+          String msg="خطای ارتباط با سرویس (HTTP "+status+")";
+          try{JSONObject er=new JSONObject(response).optJSONObject("error");if(er!=null)msg=er.optString("message",msg);}catch(Exception ignored){}
+          throw new IOException(msg);
+        }
+        JSONObject rootJson=new JSONObject(response);JSONArray candidates=rootJson.optJSONArray("candidates");
+        if(candidates==null||candidates.length()==0)throw new IOException("پاسخی از هوش مصنوعی دریافت نشد");
+        JSONObject c0=candidates.getJSONObject(0).optJSONObject("content");
+        JSONArray outParts=c0==null?null:c0.optJSONArray("parts");
+        StringBuilder answer=new StringBuilder();
+        if(outParts!=null)for(int i=0;i<outParts.length();i++){String t=outParts.getJSONObject(i).optString("text","");if(!t.isEmpty()){if(answer.length()>0)answer.append("\\n\\n");answer.append(t);}}
+        if(answer.length()==0)throw new IOException("متن قابل‌نمایشی در پاسخ نبود");
+        final String result=answer.toString();
+        runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("نتیجه تحلیل هوشمند").setMessage(result).setPositiveButton("باشه",null).setNeutralButton("کپی نتیجه",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("Pixel Lab AI",result));toast("نتیجه کپی شد");}).show();});
+      }catch(Exception e){
+        final String err=e.getMessage()==null?"خطای ناشناخته":e.getMessage();
+        runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("تحلیل انجام نشد").setMessage(err+"\\n\\nاتصال اینترنت، اعتبار کلید و محدودیت درخواست API را بررسی کن.").setPositiveButton("باشه",null).show();});
+      }finally{if(conn!=null)conn.disconnect();}
+    }).start();
+  }
+
   void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
   @Override protected void onDestroy(){super.onDestroy();if(original!=null&&!original.isRecycled())original.recycle();if(edited!=null&&edited!=original&&!edited.isRecycled())edited.recycle();clearLayers();}
 }
