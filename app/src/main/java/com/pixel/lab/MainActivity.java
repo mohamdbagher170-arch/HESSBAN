@@ -117,9 +117,16 @@ public class MainActivity extends Activity {
     LinearLayout tools=horizontal();
     addTool(tools,"↻ چرخش",()->{rotation=(rotation+90)%360;render();});
     addTool(tools,"▣ برش مربعی",()->cropSquare());
+    addTool(tools,"↔ قرینه",()->{mirrored=!mirrored;render();});
     addTool(tools,"T افزودن متن",()->addText());
-    addTool(tools,"↔ مقایسه",()->toggleOriginal());
     root.addView(tools);
+    LinearLayout tools2=horizontal();
+    addTool(tools2,"✎ نقاشی با انگشت",()->toggleDrawMode());
+    addTool(tools2,"پاک‌کردن نقاشی",()->{strokes.clear();render();});
+    addTool(tools2,"برش ۴:۳",()->cropRatio(4,3));
+    addTool(tools2,"برش ۱۶:۹",()->cropRatio(16,9));
+    addTool(tools2,"↔ مقایسه",()->toggleOriginal());
+    root.addView(tools2);
     LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
     TextView foot=text("پردازش عکس روی خود گوشی انجام می‌شود؛ عکس‌ها به سرور ارسال نمی‌شوند.",11,muted,false);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(14),0,0);root.addView(foot);
     setControlsEnabled(false);
