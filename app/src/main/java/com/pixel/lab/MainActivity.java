@@ -17,7 +17,7 @@ import android.util.Base64;
 
 public class MainActivity extends Activity {
   static final int PICK_IMAGE=10, SAVE_IMAGE=11, PICK_LAYER=12;
-  static class Layer { Bitmap bitmap; String sticker; float x=.5f,y=.5f,scale=.28f,angle=0; Layer(Bitmap b){bitmap=b;} Layer(String e){sticker=e;} }
+  static class Layer { Bitmap bitmap; String sticker; boolean textLayer=false; float x=.5f,y=.5f,scale=.28f,angle=0; Layer(Bitmap b){bitmap=b;} Layer(String e){sticker=e;} }
   ArrayList<Layer> layers=new ArrayList<>(); ArrayList<Path> strokes=new ArrayList<>(); Path activeStroke; boolean drawMode=false, mirrored=false; int selectedLayer=-1, frameStyle=0;
   Bitmap original, edited;
   ImageView preview;
@@ -165,13 +165,12 @@ public class MainActivity extends Activity {
     Uri uri=data.getData();
     if(requestCode==PICK_LAYER){
       try{
-        BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-        InputStream q=getContentResolver().openInputStream(uri);BitmapFactory.decodeStream(q,null,o);if(q!=null)q.close();
-        int sample=1;while(o.outWidth/sample>1200||o.outHeight/sample>1200)sample*=2;
-        BitmapFactory.Options z=new BitmapFactory.Options();z.inSampleSize=sample;
-        InputStream q2=getContentResolver().openInputStream(uri);Bitmap layer=BitmapFactory.decodeStream(q2,null,z);if(q2!=null)q2.close();
-        if(layer!=null){Layer l=new Layer(layer);layers.add(l);selectedLayer=layers.size()-1;render();toast("عکس به‌صورت لایه جدا اضافه شد؛ برای جابه‌جایی روی پیش‌نمایش بکش");}
-      }catch(Exception e){toast("افزودن عکس ناموفق بود");}
+        if(data.getClipData()!=null){
+          android.content.ClipData clip=data.getClipData();
+          for(int n=0;n<clip.getItemCount();n++)addImageLayer(clip.getItemAt(n).getUri());
+        }else addImageLayer(uri);
+        render();toast("عکس‌ها به‌صورت لایه اضافه شدند؛ هر لایه را انتخاب و جابه‌جا کن");
+      }catch(Exception e){toast("افزودن عکس ناموفق بود: "+e.getMessage());}
     }else if(requestCode==PICK_IMAGE){
       try{
         getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -244,16 +243,19 @@ public class MainActivity extends Activity {
     original=cropped;rotation=0;render();fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل • برش مربعی");
   }
   Matrix rotateMatrix(){Matrix m=new Matrix();m.postRotate(rotation);return m;}
-  void toggleDrawMode(){drawMode=!drawMode;toast(drawMode?"حالت نقاشی روشن است؛ روی عکس بکش":"حالت نقاشی خاموش شد");}\n  void cropRatio(int rw,int rh){
+  void toggleDrawMode(){drawMode=!drawMode;toast(drawMode?"حالت نقاشی روشن است؛ روی عکس بکش":"حالت نقاشی خاموش شد");}
+  void cropRatio(int rw,int rh){
     if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);
     int w=base.getWidth(),h=base.getHeight();float target=(float)rw/rh;int cw=w,ch=h;
     if((float)w/h>target)cw=Math.max(1,(int)(h*target));else ch=Math.max(1,(int)(w/target));
     int x=(w-cw)/2,y=(h-ch)/2;Bitmap cropped=Bitmap.createBitmap(base,x,y,cw,ch);if(base!=original)base.recycle();
-    if(original!=cropped&&!original.isRecycled())original.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(cw+" × "+ch+" پیکسل • برش "+rw+":"+rh);\n  }\n  void pickLayer(){
-    if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
-    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_LAYER);
+    if(original!=cropped&&!original.isRecycled())original.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(cw+" × "+ch+" پیکسل • برش "+rw+":"+rh);
   }
-  void chooseSticker(){
+  void pickLayer(){
+    if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
+    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,PICK_LAYER);
+  }
+  void addImageLayer(Uri uri)throws Exception{\n    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;InputStream q=getContentResolver().openInputStream(uri);BitmapFactory.decodeStream(q,null,o);if(q!=null)q.close();int sample=1;while(o.outWidth/sample>1200||o.outHeight/sample>1200)sample*=2;BitmapFactory.Options z=new BitmapFactory.Options();z.inSampleSize=sample;InputStream q2=getContentResolver().openInputStream(uri);Bitmap layer=BitmapFactory.decodeStream(q2,null,z);if(q2!=null)q2.close();if(layer!=null){Layer l=new Layer(layer);l.x=.5f+(layers.size()%4)*.04f;l.y=.5f+(layers.size()%4)*.04f;layers.add(l);selectedLayer=layers.size()-1;}}\n  void chooseSticker(){
     if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
     String[] stickers={"⭐","❤️","🔥","✨","🌈","🌸","🦋","☀️","🌙","💎","🎉","😎","🐱","🐼","🌿","⚡","👑","💫"};
     new AlertDialog.Builder(this).setTitle("انتخاب استیکر").setItems(stickers,(d,w)->{Layer l=new Layer(stickers[w]);layers.add(l);selectedLayer=layers.size()-1;render();toast("استیکر اضافه شد؛ روی پیش‌نمایش بکش");}).show();
@@ -268,8 +270,7 @@ public class MainActivity extends Activity {
   void clearLayers(){for(Layer l:layers)if(l.bitmap!=null&&!l.bitmap.isRecycled())l.bitmap.recycle();layers.clear();selectedLayer=-1;}
   void addText(){
     EditText input=new EditText(this);input.setSingleLine(true);input.setHint("متن روی عکس");
-    input.setText(overlayText);
-    new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("اعمال",(d,w)->{overlayText=input.getText().toString().trim();render();}).show();
+    new AlertDialog.Builder(this).setTitle("افزودن نوشته").setView(input).setNegativeButton("لغو",null).setPositiveButton("افزودن",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()){Layer l=new Layer(value);l.textLayer=true;l.x=.5f;l.y=.5f;layers.add(l);selectedLayer=layers.size()-1;render();toast("متن اضافه شد؛ با کشیدن روی عکس جابه‌جایش کن");}}).show();
   }
   void reset(){if(original==null)return;clearLayers();strokes.clear();drawMode=false;mirrored=false;frameStyle=0;rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);warmthBar.setProgress(100);vignetteBar.setProgress(0);render();}
   void toggleOriginal(){if(original==null)return;showingOriginal=!showingOriginal;preview.setImageBitmap(showingOriginal?original:edited);}
