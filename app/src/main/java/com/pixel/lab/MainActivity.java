@@ -25,6 +25,8 @@ public class MainActivity extends Activity {
   SeekBar brightBar, contrastBar, saturationBar, warmthBar, vignetteBar;
   String overlayText="";
   String geminiApiKey=null;
+  int drawingColor=Color.WHITE;
+  float drawingWidth=.004f;
   ProgressDialog aiProgress;
   EditText aiCommandInput;
   int rotation=0, filter=0;
@@ -38,6 +40,7 @@ public class MainActivity extends Activity {
     getWindow().setStatusBarColor(bg);
     getWindow().setNavigationBarColor(bg);
     getWindow().getDecorView().setSystemUiVisibility(0);
+    geminiApiKey=getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).getString("gemini_key",null);
     buildUi();
   }
 
@@ -70,7 +73,7 @@ public class MainActivity extends Activity {
     Button aiAnalyze=button("✦ تحلیل هوشمند عکس");
     aiAnalyze.setOnClickListener(v->analyzeWithAi());
     aiRow.addView(aiAnalyze,new LinearLayout.LayoutParams(0,dp(48),1));
-    Button aiKey=button("تنظیم کلید AI");
+    Button aiKey=button(geminiApiKey==null?"اتصال Gemini":"Gemini آماده ✓");
     LinearLayout.LayoutParams akp=new LinearLayout.LayoutParams(0,dp(48),1);akp.leftMargin=dp(8);aiRow.addView(aiKey,akp);
     aiKey.setOnClickListener(v->showAiKeyDialog());
     root.addView(aiRow);
@@ -85,19 +88,33 @@ public class MainActivity extends Activity {
     commandRow.addView(runCommand,new LinearLayout.LayoutParams(-1,dp(48)));root.addView(commandRow);
     FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this){float downX,downY;boolean dragging=false;
+      @Override protected void onDraw(Canvas canvas){
+        super.onDraw(canvas);
+        if(drawMode&&activeStroke!=null&&getWidth()>0&&getHeight()>0){
+          float[] r=imageRect();canvas.save();canvas.translate(r[0],r[1]);canvas.scale(r[2],r[3]);
+          Paint ink=new Paint(3);ink.setColor(drawingColor);ink.setStyle(Paint.Style.STROKE);ink.setStrokeWidth(drawingWidth);
+          ink.setStrokeCap(Paint.Cap.ROUND);ink.setStrokeJoin(Paint.Join.ROUND);canvas.drawPath(activeStroke,ink);canvas.restore();
+        }
+      }
       @Override public boolean onTouchEvent(android.view.MotionEvent e){
         if(drawMode){
-        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));strokes.add(activeStroke);invalidate();return true;}
-        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));invalidate();return true;}
-        if(e.getAction()==android.view.MotionEvent.ACTION_UP){activeStroke=null;return true;}
-        return true;
-      }
-      if(layers.isEmpty())return super.onTouchEvent(e);
-        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();dragging=true;return true;}
-        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&dragging&&selectedLayer>=0){
-          float dx=(e.getX()-downX)/Math.max(1,getWidth()),dy=(e.getY()-downY)/Math.max(1,getHeight());downX=e.getX();downY=e.getY();Layer l=layers.get(selectedLayer);l.x=Math.max(0,Math.min(1,l.x+dx));l.y=Math.max(0,Math.min(1,l.y+dy));render();return true;
+          float[] p=toImagePoint(e.getX(),e.getY());
+          if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(p[0],p[1]);strokes.add(activeStroke);invalidate();return true;}
+          if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(p[0],p[1]);invalidate();return true;}
+          if(e.getAction()==android.view.MotionEvent.ACTION_UP||e.getAction()==android.view.MotionEvent.ACTION_CANCEL){activeStroke=null;render();return true;}
+          return true;
         }
-        if(e.getAction()==android.view.MotionEvent.ACTION_UP){dragging=false;return true;}return true;
+        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){
+          float[] p=toImagePoint(e.getX(),e.getY());selectedLayer=findLayerAt(p[0],p[1]);
+          downX=e.getX();downY=e.getY();dragging=selectedLayer>=0;render();return true;
+        }
+        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&dragging&&selectedLayer>=0){
+          float[] r=imageRect();float dx=(e.getX()-downX)/Math.max(1,r[2]),dy=(e.getY()-downY)/Math.max(1,r[3]);
+          downX=e.getX();downY=e.getY();Layer l=layers.get(selectedLayer);
+          l.x=Math.max(.02f,Math.min(.98f,l.x+dx));l.y=Math.max(.02f,Math.min(.98f,l.y+dy));render();return true;
+        }
+        if(e.getAction()==android.view.MotionEvent.ACTION_UP||e.getAction()==android.view.MotionEvent.ACTION_CANCEL){dragging=false;return true;}
+        return true;
       }
     }; preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setAdjustViewBounds(true);
     FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);ip.setMargins(dp(8),dp(8),dp(8),dp(8));frame.addView(preview,ip);
@@ -127,6 +144,14 @@ public class MainActivity extends Activity {
     addTool(editRow,"چرخش لایه",()->rotateLayer());
     addTool(editRow,"حذف لایه",()->removeLayer());
     root.addView(editRow);
+    section("جابه‌جایی دقیق متن و استیکر");
+    root.addView(text("ابتدا متن یا استیکر را لمس کن؛ سپس با فلش‌ها حرکتش بده یا روی پیش‌نمایش با انگشت بکش.",12,muted,false));
+    LinearLayout moveRow=horizontal();
+    addTool(moveRow,"↑ بالا",()->moveLayer(0,-.025f));
+    addTool(moveRow,"↓ پایین",()->moveLayer(0,.025f));
+    addTool(moveRow,"← چپ",()->moveLayer(-.025f,0));
+    addTool(moveRow,"راست →",()->moveLayer(.025f,0));
+    root.addView(moveRow);
     Button frameButton=button("▧ انتخاب قاب و حاشیه"); frameButton.setOnClickListener(v->chooseFrame());
     root.addView(frameButton,new LinearLayout.LayoutParams(-1,dp(46)));
     section("ابزارها");
@@ -138,15 +163,31 @@ public class MainActivity extends Activity {
     root.addView(tools);
     LinearLayout tools2=horizontal();
     addTool(tools2,"✎ نقاشی با انگشت",()->toggleDrawMode());
-    addTool(tools2,"پاک‌کردن نقاشی",()->{strokes.clear();render();});
+    addTool(tools2,"↶ پاک‌کردن آخرین خط",()->undoStroke());
     addTool(tools2,"برش ۴:۳",()->cropRatio(4,3));
     addTool(tools2,"برش ۱۶:۹",()->cropRatio(16,9));
     addTool(tools2,"↔ مقایسه",()->toggleOriginal());
     root.addView(tools2);
+    LinearLayout inkRow=horizontal();
+    addTool(inkRow,"رنگ نقاشی",()->chooseDrawingColor());
+    addTool(inkRow,"پاک‌کردن همه خطوط",()->{strokes.clear();render();});
+    root.addView(inkRow);
     LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
     TextView foot=text("پردازش عکس روی خود گوشی انجام می‌شود؛ عکس‌ها به سرور ارسال نمی‌شوند.",11,muted,false);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(14),0,0);root.addView(foot);
     setControlsEnabled(false);
   }
+  float[] imageRect(){
+    float vw=Math.max(1,preview.getWidth()),vh=Math.max(1,preview.getHeight());Bitmap b=showingOriginal?original:edited;
+    if(b==null)return new float[]{0,0,vw,vh};float scale=Math.min(vw/b.getWidth(),vh/b.getHeight());
+    float dw=b.getWidth()*scale,dh=b.getHeight()*scale;return new float[]{(vw-dw)/2f,(vh-dh)/2f,dw,dh};
+  }
+  float[] toImagePoint(float x,float y){float[] r=imageRect();return new float[]{Math.max(0,Math.min(1,(x-r[0])/Math.max(1,r[2]))),Math.max(0,Math.min(1,(y-r[1])/Math.max(1,r[3])))};}
+  int findLayerAt(float x,float y){
+    for(int i=layers.size()-1;i>=0;i--){Layer l=layers.get(i);float dx=x-l.x,dy=y-l.y;float radius=l.bitmap!=null?Math.max(.09f,l.scale*.55f):.13f;if(dx*dx+dy*dy<=radius*radius)return i;}return -1;
+  }
+  void moveLayer(float dx,float dy){if(selectedLayer<0||selectedLayer>=layers.size()){toast("ابتدا متن یا استیکر را لمس کن");return;}Layer l=layers.get(selectedLayer);l.x=Math.max(.02f,Math.min(.98f,l.x+dx));l.y=Math.max(.02f,Math.min(.98f,l.y+dy));render();}
+  void undoStroke(){if(strokes.isEmpty()){toast("خطی برای برگشت وجود ندارد");return;}strokes.remove(strokes.size()-1);render();}
+  void chooseDrawingColor(){String[] names={"سفید","مشکی","قرمز","آبی","زرد","سبز"};int[] colors={Color.WHITE,Color.BLACK,Color.RED,Color.BLUE,Color.YELLOW,Color.GREEN};new AlertDialog.Builder(this).setTitle("رنگ قلم").setItems(names,(d,w)->{drawingColor=colors[w];toast("رنگ قلم تغییر کرد");}).show();}
   void section(String s){TextView t=text(s,16,white,true);t.setPadding(dp(2),dp(17),dp(2),dp(8));root.addView(t);}
   void addTool(LinearLayout row,String label,Runnable action){Button b=button(label);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.rightMargin=dp(5);row.addView(b,p);b.setOnClickListener(v->{if(original!=null)action.run();else toast("ابتدا یک عکس انتخاب کن");});}
   SeekBar slider(String label,int min,int max,int value){
@@ -244,21 +285,21 @@ public class MainActivity extends Activity {
     }
     if(frameStyle!=0){
       Paint fp=new Paint(3);fp.setStyle(Paint.Style.STROKE);fp.setStrokeWidth(Math.max(8,out.getWidth()*.025f));
-      fp.setColor(frameStyle==1?Color.WHITE:frameStyle==2?Color.BLACK:Color.rgb(255,190,70));
+      fp.setColor(frameStyle==1?Color.WHITE:frameStyle==2?Color.BLACK:frameStyle==3?Color.rgb(255,190,70):Color.WHITE);
       c.drawRect(fp.getStrokeWidth()/2,fp.getStrokeWidth()/2,out.getWidth()-fp.getStrokeWidth()/2,out.getHeight()-fp.getStrokeWidth()/2,fp);
-      if(frameStyle==3){fp.setStrokeWidth(Math.max(2,out.getWidth()*.008f));fp.setColor(Color.WHITE);c.drawRect(out.getWidth()*.045f,out.getHeight()*.045f,out.getWidth()*.955f,out.getHeight()*.955f,fp);}
+      if(frameStyle==4){fp.setStrokeWidth(Math.max(2,out.getWidth()*.008f));fp.setColor(Color.WHITE);c.drawRect(out.getWidth()*.045f,out.getHeight()*.045f,out.getWidth()*.955f,out.getHeight()*.955f,fp);}
     }
-    if(!strokes.isEmpty()){c.save();c.scale(out.getWidth(),out.getHeight());Paint dp=new Paint(3);dp.setColor(Color.WHITE);dp.setStyle(Paint.Style.STROKE);dp.setStrokeWidth(Math.max(.004f,.0035f));dp.setStrokeCap(Paint.Cap.ROUND);dp.setStrokeJoin(Paint.Join.ROUND);dp.setAntiAlias(true);for(Path path:strokes)c.drawPath(path,dp);c.restore();}
+    if(!strokes.isEmpty()){c.save();c.scale(out.getWidth(),out.getHeight());Paint dp=new Paint(3);dp.setColor(drawingColor);dp.setStyle(Paint.Style.STROKE);dp.setStrokeWidth(drawingWidth);dp.setStrokeCap(Paint.Cap.ROUND);dp.setStrokeJoin(Paint.Join.ROUND);dp.setAntiAlias(true);for(Path path:strokes)c.drawPath(path,dp);c.restore();}
     if(vignette>0){Paint vp=new Paint(3);RadialGradient rg=new RadialGradient(out.getWidth()/2f,out.getHeight()/2f,Math.max(out.getWidth(),out.getHeight())*.72f,new int[]{Color.TRANSPARENT,Color.argb((int)(vignette*170),0,0,0)},null,Shader.TileMode.CLAMP);vp.setShader(rg);c.drawRect(0,0,out.getWidth(),out.getHeight(),vp);}
     if(!overlayText.isEmpty()){Paint tp=new Paint(3);tp.setColor(Color.WHITE);tp.setTextSize(Math.max(28,out.getWidth()/18f));tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));tp.setShadowLayer(5,2,2,Color.BLACK);c.drawText(overlayText,dp(18),out.getHeight()-dp(28),tp);}
     if(b!=src)b.recycle();return out;
   }
   void render(){if(original==null)return;showingOriginal=false;Bitmap next=transform(original);if(edited!=null&&edited!=original)edited.recycle();edited=next;preview.setImageBitmap(edited);}
   void cropSquare(){
-    if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);
+    if(original==null)return;Bitmap old=original;Bitmap base=rotation==0?old:Bitmap.createBitmap(old,0,0,old.getWidth(),old.getHeight(),rotateMatrix(),true);
     int size=Math.min(base.getWidth(),base.getHeight());int x=(base.getWidth()-size)/2,y=(base.getHeight()-size)/2;
-    Bitmap cropped=Bitmap.createBitmap(base,x,y,size,size);if(base!=original)base.recycle();
-    original=cropped;rotation=0;render();fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل • برش مربعی");
+    Bitmap cropped=Bitmap.createBitmap(base,x,y,size,size);if(base!=old)base.recycle();
+    if(old!=cropped&&!old.isRecycled())old.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل • برش مربعی");
   }
   Matrix rotateMatrix(){Matrix m=new Matrix();m.postRotate(rotation);return m;}
   void toggleDrawMode(){drawMode=!drawMode;toast(drawMode?"حالت نقاشی روشن است؛ روی عکس بکش":"حالت نقاشی خاموش شد");}
@@ -274,6 +315,7 @@ public class MainActivity extends Activity {
     Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,PICK_LAYER);
   }
   void addImageLayer(Uri uri)throws Exception{
+    if(uri==null)throw new IOException("فایل تصویر انتخاب نشده است");
     BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;InputStream q=getContentResolver().openInputStream(uri);BitmapFactory.decodeStream(q,null,o);if(q!=null)q.close();int sample=1;while(o.outWidth/sample>1200||o.outHeight/sample>1200)sample*=2;BitmapFactory.Options z=new BitmapFactory.Options();z.inSampleSize=sample;InputStream q2=getContentResolver().openInputStream(uri);Bitmap layer=BitmapFactory.decodeStream(q2,null,z);if(q2!=null)q2.close();if(layer!=null){Layer l=new Layer(layer);l.x=.5f+(layers.size()%4)*.04f;l.y=.5f+(layers.size()%4)*.04f;layers.add(l);selectedLayer=layers.size()-1;}}
   void chooseSticker(){
     if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
@@ -302,17 +344,21 @@ public class MainActivity extends Activity {
   void showAiKeyDialog(){
     EditText input=new EditText(this);
     input.setSingleLine(true);
-    input.setHint("Gemini API Key را وارد کن");
+    input.setHint("Gemini API Key را فقط یک‌بار وارد کن");
     input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
     if(geminiApiKey!=null)input.setText(geminiApiKey);
-    TextView note=text("کلید فقط تا زمان بسته‌شدن برنامه در حافظه می‌ماند و داخل APK یا GitHub ذخیره نمی‌شود. برای دریافت کلید باید از Google AI Studio استفاده کنی.",12,muted,false);
+    TextView note=text("کلید پس از ورود در فضای خصوصی برنامه روی همین گوشی ذخیره می‌شود تا هر بار نیاز به ورود نباشد. کلید داخل APK یا GitHub قرار نمی‌گیرد؛ برای نسخه عمومی، کلید اختصاصی سرور امن‌تر است.",12,muted,false);
     LinearLayout box=vertical();box.setPadding(dp(18),dp(8),dp(18),dp(4));box.addView(note);box.addView(input);
     new AlertDialog.Builder(this).setTitle("اتصال Gemini AI").setView(box)
       .setNegativeButton("لغو",null)
-      .setPositiveButton("ذخیره موقت",(d,w)->{
+      .setPositiveButton("ذخیره روی گوشی",(d,w)->{
         String key=input.getText().toString().trim();
         if(key.length()<20){toast("کلید واردشده معتبر به نظر نمی‌رسد");return;}
-        geminiApiKey=key;toast("کلید فقط برای این نوبت آماده شد");
+        geminiApiKey=key;getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).edit().putString("gemini_key",key).apply();
+        toast("Gemini آماده است؛ دیگر لازم نیست هر بار کلید را وارد کنی");
+      }).setNeutralButton("پاک‌کردن کلید",(d,w)->{
+        geminiApiKey=null;getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).edit().remove("gemini_key").apply();
+        toast("کلید ذخیره‌شده پاک شد");
       }).show();
   }
   void analyzeWithAi(){
@@ -373,7 +419,7 @@ public class MainActivity extends Activity {
     if(original==null){toast("ابتدا یک عکس انتخاب کن");return;}String command=aiCommandInput.getText().toString().trim();if(command.isEmpty()){toast("دستور ویرایش را بنویس");return;}if(geminiApiKey==null||geminiApiKey.trim().isEmpty()){showAiKeyDialog();return;}
     aiProgress=new ProgressDialog(this);aiProgress.setMessage("در حال تبدیل دستور به ویرایش…");aiProgress.setCancelable(false);aiProgress.show();final String userCommand=command;
     new Thread(()->{HttpURLConnection conn=null;try{
-      JSONObject prompt=new JSONObject();prompt.put("text","Convert this Persian request into ONLY JSON: {actions:[{type:string,value:string or number}]}. Supported types: filter (original,black-white,warm,cool,dramatic,bright), brightness (-100..100), contrast (50..200), saturation (0..200), warmth (-100..100), rotate (90|180|270), mirror (true), frame (none|white|black|gold|double), add_text (string), add_sticker (emoji). Include only supported actions. If unsupported, return empty actions and a short Persian message. Request: "+userCommand);
+      JSONObject prompt=new JSONObject();prompt.put("text","Convert this Persian request into ONLY JSON: {actions:[{type:string,value:string or number}]}. Supported types: filter (original,black-white,warm,cool,dramatic,bright), brightness (-100..100), contrast (50..200), saturation (0..200), warmth (-100..100), rotate (90|180|270), mirror (true|false), frame (none|white|black|gold|double), add_text (string), add_sticker (emoji). Include only supported actions. If unsupported, return empty actions and a short Persian message. Request: "+userCommand);
       JSONArray parts=new JSONArray();parts.put(prompt);JSONObject content=new JSONObject();content.put("parts",parts);JSONArray contents=new JSONArray();contents.put(content);JSONObject body=new JSONObject();body.put("contents",contents);JSONObject cfg=new JSONObject();cfg.put("temperature",0.1);cfg.put("maxOutputTokens",500);body.put("generationConfig",cfg);
       URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");conn=(HttpURLConnection)url.openConnection();conn.setRequestMethod("POST");conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json; charset=UTF-8");conn.setRequestProperty("x-goog-api-key",geminiApiKey);
       byte[] payload=body.toString().getBytes("UTF-8");conn.setFixedLengthStreamingMode(payload.length);OutputStream os=conn.getOutputStream();os.write(payload);os.flush();os.close();int status=conn.getResponseCode();InputStream stream=status>=200&&status<300?conn.getInputStream():conn.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();if(stream!=null){byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);stream.close();}String response=new String(out.toByteArray(),"UTF-8");if(status<200||status>=300)throw new IOException("خطای API (HTTP "+status+")");
@@ -385,7 +431,7 @@ public class MainActivity extends Activity {
     if(type.equals("filter")){String v=value.toLowerCase(Locale.ROOT);if(v.equals("original"))filter=0;else if(v.equals("black-white"))filter=1;else if(v.equals("warm"))filter=2;else if(v.equals("cool"))filter=3;else if(v.equals("dramatic"))filter=4;else if(v.equals("bright"))filter=5;else return false;return true;}
     if(type.equals("brightness")){brightness=Math.max(-100,Math.min(100,a.optInt("value",0)));brightBar.setProgress((int)brightness+100);return true;}if(type.equals("contrast")){int v=Math.max(50,Math.min(200,a.optInt("value",100)));contrast=v/100f;contrastBar.setProgress(v-50);return true;}
     if(type.equals("saturation")){int v=Math.max(0,Math.min(200,a.optInt("value",100)));saturation=v/100f;saturationBar.setProgress(v);return true;}if(type.equals("warmth")){warmth=Math.max(-100,Math.min(100,a.optInt("value",0)));warmthBar.setProgress((int)warmth+100);return true;}
-    if(type.equals("rotate")){rotation=(rotation+a.optInt("value",90))%360;return true;}if(type.equals("mirror")){mirrored=true;return true;}if(type.equals("frame")){String v=value.toLowerCase(Locale.ROOT);frameStyle=v.equals("white")?1:v.equals("black")?2:(v.equals("gold")||v.equals("double"))?3:0;return true;}
+    if(type.equals("rotate")){rotation=(rotation+a.optInt("value",90)+360)%360;return true;}if(type.equals("mirror")){mirrored=value.isEmpty()||value.equalsIgnoreCase("true")?!mirrored:value.equalsIgnoreCase("on");return true;}if(type.equals("frame")){String v=value.toLowerCase(Locale.ROOT);frameStyle=v.equals("white")?1:v.equals("black")?2:v.equals("gold")?3:v.equals("double")?4:0;return true;}
     if(type.equals("add_text")){if(value.trim().isEmpty())return false;Layer l=new Layer(value.trim());l.textLayer=true;layers.add(l);selectedLayer=layers.size()-1;return true;}if(type.equals("add_sticker")){if(value.trim().isEmpty())return false;Layer l=new Layer(value.trim());layers.add(l);selectedLayer=layers.size()-1;return true;}return false;
   }
   void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
