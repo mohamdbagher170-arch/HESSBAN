@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
-    if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+    if(resultCode!=RESULT_OK||data==null)return;
     Uri uri=data.getData();
     if(requestCode==PICK_LAYER){
       try{
@@ -186,6 +186,7 @@ public class MainActivity extends Activity {
         render();toast("عکس‌ها به‌صورت لایه اضافه شدند؛ هر لایه را انتخاب و جابه‌جا کن");
       }catch(Exception e){toast("افزودن عکس ناموفق بود: "+e.getMessage());}
     }else if(requestCode==PICK_IMAGE){
+      if(uri==null){toast("فایلی انتخاب نشد");return;}
       try{
         getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
       }catch(Exception ignored){}
@@ -202,6 +203,7 @@ public class MainActivity extends Activity {
         empty.setVisibility(View.GONE);setControlsEnabled(true);render();
       }catch(Exception e){toast("خطا در باز کردن عکس");}
     }else if(requestCode==SAVE_IMAGE){
+      if(uri==null){toast("محل ذخیره انتخاب نشد");return;}
       try{OutputStream out=getContentResolver().openOutputStream(uri);if(out==null)throw new IOException();edited.compress(Bitmap.CompressFormat.JPEG,94,out);out.flush();out.close();toast("عکس با موفقیت ذخیره شد");}
       catch(Exception e){toast("ذخیره عکس انجام نشد");}
     }
