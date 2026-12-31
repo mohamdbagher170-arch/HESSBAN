@@ -61,33 +61,67 @@ public class MainActivity extends Activity {
   LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
   LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
   void buildUi(){
-    ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundResource(com.pixel.lab.R.drawable.bg_app);
-    root=vertical(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); scroll.addView(root); setContentView(scroll);
-    LinearLayout brand=horizontal(); brand.setGravity(Gravity.CENTER); ImageView logo=new ImageView(this); logo.setImageResource(R.drawable.ic_pixel_lab); LinearLayout.LayoutParams lpLogo=new LinearLayout.LayoutParams(dp(42),dp(42)); lpLogo.rightMargin=dp(10); brand.addView(logo,lpLogo); TextView title=text("PIXEL LAB",25,white,true); brand.addView(title); root.addView(brand);
-    TextView sub=text("ویرایشگر عکس همراه ابزارهای حرفه‌ای",13,muted,false); sub.setGravity(Gravity.CENTER); root.addView(sub);
-    LinearLayout top=horizontal(); top.setPadding(0,dp(10),0,dp(10));
-    Button open=button("＋ انتخاب عکس"); open.setOnClickListener(v->pickImage());
-    top.addView(open,new LinearLayout.LayoutParams(0,dp(48),1));
-    Button save=button("ذخیره خروجی"); save.setOnClickListener(v->saveImage());
-    LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(48),1);sp.leftMargin=dp(8);top.addView(save,sp);root.addView(top);
-    LinearLayout aiRow=horizontal();
-    Button aiAnalyze=button("✦ تحلیل هوشمند عکس");
-    aiAnalyze.setOnClickListener(v->analyzeWithAi());
-    aiRow.addView(aiAnalyze,new LinearLayout.LayoutParams(0,dp(48),1));
-    Button aiKey=button(geminiApiKey==null?"اتصال Gemini":"Gemini آماده ✓");geminiButton=aiKey;
-    LinearLayout.LayoutParams akp=new LinearLayout.LayoutParams(0,dp(48),1);akp.leftMargin=dp(8);aiRow.addView(aiKey,akp);
+    getWindow().setStatusBarColor(Color.rgb(12,14,25));
+    getWindow().setNavigationBarColor(Color.rgb(12,14,25));
+    ScrollView scroll=new ScrollView(this);
+    scroll.setFillViewport(true);
+    scroll.setBackgroundColor(Color.rgb(12,14,25));
+    root=vertical();
+    root.setPadding(dp(14),dp(10),dp(14),dp(26));
+    scroll.addView(root);
+    setContentView(scroll);
+
+    LinearLayout header=horizontal();
+    header.setPadding(dp(2),dp(4),dp(2),dp(12));
+    TextView brand=text("PIXEL LAB",22,white,true);
+    header.addView(brand,new LinearLayout.LayoutParams(0,dp(42),1));
+    TextView pro=text("✦  PHOTO EDITOR",10,Color.rgb(184,164,255),true);
+    pro.setGravity(Gravity.CENTER);
+    pro.setPadding(dp(10),dp(7),dp(10),dp(7));
+    pro.setBackground(shape(Color.rgb(42,31,76),30));
+    header.addView(pro);
+    root.addView(header);
+
+    LinearLayout action=horizontal();
+    Button open=button("＋  عکس جدید");
+    open.setOnClickListener(v->pickImage());
+    LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,dp(48),1);
+    action.addView(open,op);
+    Button save=button("↓  خروجی");
+    save.setOnClickListener(v->saveImage());
+    LinearLayout.LayoutParams sv=new LinearLayout.LayoutParams(0,dp(48),1);
+    sv.leftMargin=dp(8);action.addView(save,sv);
+    root.addView(action);
+
+    LinearLayout aiCard=vertical();
+    aiCard.setPadding(dp(12),dp(10),dp(12),dp(12));
+    aiCard.setBackground(shape(Color.rgb(24,27,47),16));
+    LinearLayout aiHead=horizontal();
+    aiHead.addView(text("✦ دستیار هوشمند Gemini",15,white,true),new LinearLayout.LayoutParams(0,dp(34),1));
+    Button aiKey=button(geminiApiKey==null?"اتصال":"متصل ✓");
+    geminiButton=aiKey;
+    aiHead.addView(aiKey,new LinearLayout.LayoutParams(dp(88),dp(36)));
     aiKey.setOnClickListener(v->showAiKeyDialog());
-    root.addView(aiRow);
-    LinearLayout commandRow=vertical();
-    commandRow.addView(text("دستیار ویرایش هوشمند",15,white,true));
-    aiCommandInput=new EditText(this);aiCommandInput.setSingleLine(false);aiCommandInput.setMinLines(2);
+    aiCard.addView(aiHead);
+    aiCommandInput=new EditText(this);
+    aiCommandInput.setSingleLine(false);aiCommandInput.setMinLines(2);
     aiCommandInput.setTextColor(white);aiCommandInput.setHintTextColor(muted);
-    aiCommandInput.setHint("مثلاً: عکس را روشن کن، متن سلام اضافه کن و قاب طلایی بگذار");
-    aiCommandInput.setPadding(dp(12),dp(10),dp(12),dp(10));aiCommandInput.setBackground(shape(panel,12));
-    commandRow.addView(aiCommandInput,new LinearLayout.LayoutParams(-1,dp(82)));
-    Button runCommand=button("✦ اجرای دستور با هوش مصنوعی");runCommand.setOnClickListener(v->runAiCommand());
-    commandRow.addView(runCommand,new LinearLayout.LayoutParams(-1,dp(48)));root.addView(commandRow);
-    FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
+    aiCommandInput.setHint("مثلاً: تصویر را گرم‌تر کن، متن اضافه کن و قاب طلایی بگذار");
+    aiCommandInput.setPadding(dp(12),dp(9),dp(12),dp(9));
+    aiCommandInput.setBackground(shape(Color.rgb(14,17,31),11));
+    aiCard.addView(aiCommandInput,new LinearLayout.LayoutParams(-1,dp(72)));
+    Button run=button("✦ اجرای دستور هوشمند");
+    run.setOnClickListener(v->runAiCommand());
+    LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(42));rp.topMargin=dp(8);
+    aiCard.addView(run,rp);
+    root.addView(aiCard);
+
+    TextView previewTitle=text("پیش‌نمایش ویرایش",14,white,true);
+    previewTitle.setPadding(dp(3),dp(15),dp(3),dp(8));root.addView(previewTitle);
+    FrameLayout frame=new FrameLayout(this);
+    GradientDrawable previewBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(35,39,65),Color.rgb(17,20,34)});
+    previewBg.setCornerRadius(dp(18));frame.setBackground(previewBg);
+    frame.setMinimumHeight(dp(330));
     preview=new ImageView(this){float downX,downY;boolean dragging=false;
       @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
@@ -117,67 +151,75 @@ public class MainActivity extends Activity {
         if(e.getAction()==android.view.MotionEvent.ACTION_UP||e.getAction()==android.view.MotionEvent.ACTION_CANCEL){dragging=false;return true;}
         return true;
       }
-    }; preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setAdjustViewBounds(true);
+    };
+    preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setAdjustViewBounds(true);
     FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);ip.setMargins(dp(8),dp(8),dp(8),dp(8));frame.addView(preview,ip);
-    empty=text("عکس موردنظرت را انتخاب کن\n\n✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
-    root.addView(frame,new LinearLayout.LayoutParams(-1,dp(270)));
-    fileInfo=text("هنوز عکسی انتخاب نشده",12,muted,false);fileInfo.setPadding(dp(4),dp(8),dp(4),dp(8));root.addView(fileInfo);
-    section("فیلترهای آماده");
+    empty=text("＋\n\nبرای شروع، یک عکس انتخاب کن",16,muted,true);empty.setGravity(Gravity.CENTER);
+    frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
+    root.addView(frame,new LinearLayout.LayoutParams(-1,dp(350)));
+    fileInfo=text("آماده برای ویرایش  •  JPG / PNG",11,muted,false);
+    fileInfo.setGravity(Gravity.CENTER);fileInfo.setPadding(0,dp(8),0,dp(4));root.addView(fileInfo);
+
+    section("ابزارهای اصلی");
+    HorizontalScrollView mainScroll=new HorizontalScrollView(this);mainScroll.setHorizontalScrollBarEnabled(false);
+    LinearLayout mainTools=horizontal();
+    addTool(mainTools,"✎ نقاشی",()->toggleDrawMode());
+    addTool(mainTools,"T متن",()->addText());
+    addTool(mainTools,"☺ استیکر",()->chooseSticker());
+    addTool(mainTools,"▧ قاب",()->chooseFrame());
+    addTool(mainTools,"◩ برش",()->cropSquare());
+    addTool(mainTools,"◐ فیلتر",()->showFilterPanel());
+    mainScroll.addView(mainTools);root.addView(mainScroll);
+
+    section("فیلترهای سینمایی");
     HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);
     LinearLayout filters=horizontal();
     String[] names={"اصلی","سیاه‌وسفید","گرم","سرد","دراماتیک","روشن"};
-    for(int i=0;i<names.length;i++){final int ix=i;Button f=button(names[i]);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(43));p.rightMargin=dp(6);filters.addView(f,p);f.setOnClickListener(v->{filter=ix;render();});}
+    for(int i=0;i<names.length;i++){final int ix=i;Button f=button(names[i]);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(40));p.rightMargin=dp(7);filters.addView(f,p);f.setOnClickListener(v->{filter=ix;render();});}
     hsv.addView(filters);root.addView(hsv);
-    section("تنظیمات تصویر");
+
+    section("تنظیم دقیق رنگ و نور");
     brightBar=slider("روشنایی",-100,100,0);
     contrastBar=slider("کنتراست",50,200,100);
     saturationBar=slider("اشباع رنگ",0,200,100);
-    warmthBar=slider("دمای رنگ", -100,100,0);
+    warmthBar=slider("دمای رنگ",-100,100,0);
     vignetteBar=slider("تیرگی گوشه‌ها",0,100,0);
-    section("افزودن لایه‌های جداگانه");
-    LinearLayout addRow=horizontal();
-    addTool(addRow,"＋ افزودن عکس",()->pickLayer());
-    addTool(addRow,"✦ استیکر",()->chooseSticker());
-    root.addView(addRow);
-    LinearLayout editRow=horizontal();
-    addTool(editRow,"بزرگ‌تر",()->resizeLayer(1.15f));
-    addTool(editRow,"کوچک‌تر",()->resizeLayer(.87f));
-    addTool(editRow,"چرخش لایه",()->rotateLayer());
-    addTool(editRow,"حذف لایه",()->removeLayer());
-    root.addView(editRow);
-    section("جابه‌جایی دقیق متن و استیکر");
-    root.addView(text("ابتدا متن یا استیکر را لمس کن؛ سپس با فلش‌ها حرکتش بده یا روی پیش‌نمایش با انگشت بکش.",12,muted,false));
+
+    section("لایه‌ها و عناصر");
+    LinearLayout layerRow=horizontal();
+    addTool(layerRow,"＋ عکس",()->pickLayer());addTool(layerRow,"متن",()->addText());addTool(layerRow,"استیکر",()->chooseSticker());addTool(layerRow,"حذف",()->removeLayer());
+    root.addView(layerRow);
+    LinearLayout transformRow=horizontal();
+    addTool(transformRow,"بزرگ‌تر",()->resizeLayer(1.15f));addTool(transformRow,"کوچک‌تر",()->resizeLayer(.87f));addTool(transformRow,"چرخش",()->rotateLayer());
+    root.addView(transformRow);
+    TextView tip=text("برای انتخاب لایه روی آن بزن و با انگشت جابه‌جایش کن.",11,muted,false);
+    tip.setPadding(dp(3),dp(6),dp(3),dp(6));root.addView(tip);
     LinearLayout moveRow=horizontal();
-    addTool(moveRow,"↑ بالا",()->moveLayer(0,-.025f));
-    addTool(moveRow,"↓ پایین",()->moveLayer(0,.025f));
-    addTool(moveRow,"← چپ",()->moveLayer(-.025f,0));
-    addTool(moveRow,"راست →",()->moveLayer(.025f,0));
+    addTool(moveRow,"↑ بالا",()->moveLayer(0,-.025f));addTool(moveRow,"↓ پایین",()->moveLayer(0,.025f));addTool(moveRow,"← چپ",()->moveLayer(-.025f,0));addTool(moveRow,"راست →",()->moveLayer(.025f,0));
     root.addView(moveRow);
-    Button frameButton=button("▧ انتخاب قاب و حاشیه"); frameButton.setOnClickListener(v->chooseFrame());
-    root.addView(frameButton,new LinearLayout.LayoutParams(-1,dp(46)));
-    section("ابزارها");
-    LinearLayout tools=horizontal();
-    addTool(tools,"↻ چرخش",()->{rotation=(rotation+90)%360;render();});
-    addTool(tools,"▣ برش مربعی",()->cropSquare());
-    addTool(tools,"↔ قرینه",()->{mirrored=!mirrored;render();});
-    addTool(tools,"T افزودن متن",()->addText());
-    root.addView(tools);
-    LinearLayout tools2=horizontal();
-    addTool(tools2,"✎ نقاشی با انگشت",()->toggleDrawMode());
-    addTool(tools2,"↶ پاک‌کردن آخرین خط",()->undoStroke());
-    addTool(tools2,"برش ۴:۳",()->cropRatio(4,3));
-    addTool(tools2,"برش ۱۶:۹",()->cropRatio(16,9));
-    addTool(tools2,"↔ مقایسه",()->toggleOriginal());
-    root.addView(tools2);
+
+    section("نقاشی و اصلاح");
     LinearLayout inkRow=horizontal();
-    addTool(inkRow,"رنگ نقاشی",()->chooseDrawingColor());
-    addTool(inkRow,"ضخامت قلم",()->chooseDrawingWidth());
-    addTool(inkRow,"پاک‌کردن همه خطوط",()->{strokes.clear();render();});
+    addTool(inkRow,"رنگ قلم",()->chooseDrawingColor());addTool(inkRow,"ضخامت",()->chooseDrawingWidth());addTool(inkRow,"برگشت خط",()->undoStroke());addTool(inkRow,"پاک‌کردن خطوط",()->{strokes.clear();render();});
     root.addView(inkRow);
-    LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
-    TextView foot=text("پردازش عکس روی خود گوشی انجام می‌شود؛ عکس‌ها به سرور ارسال نمی‌شوند.",11,muted,false);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(14),0,0);root.addView(foot);
+    LinearLayout extraRow=horizontal();
+    addTool(extraRow,"↻ چرخش عکس",()->{rotation=(rotation+90)%360;render();});
+    addTool(extraRow,"↔ قرینه",()->{mirrored=!mirrored;render();});
+    addTool(extraRow,"مقایسه",()->toggleOriginal());
+    addTool(extraRow,"برش ۴:۳",()->cropRatio(4,3));
+    root.addView(extraRow);
+    LinearLayout extraRow2=horizontal();
+    addTool(extraRow2,"برش ۱۶:۹",()->cropRatio(16,9));
+    addTool(extraRow2,"PIP",()->pickLayer());
+    addTool(extraRow2,"بازنشانی",()->reset());
+    Button reset=button("بازنشانی کامل ویرایش");
+    reset.setOnClickListener(v->reset());
+    LinearLayout.LayoutParams resetP=new LinearLayout.LayoutParams(-1,dp(44));resetP.topMargin=dp(8);root.addView(reset,resetP);
+    TextView foot=text("PIXEL LAB  •  ویرایش عکس روی دستگاه",10,muted,false);
+    foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(18),0,0);root.addView(foot);
     setControlsEnabled(false);
   }
+  void showFilterPanel(){toast("فیلتر دلخواه را از نوار فیلترهای سینمایی انتخاب کن");}
   float[] imageRect(){
     float vw=Math.max(1,preview.getWidth()),vh=Math.max(1,preview.getHeight());Bitmap b=showingOriginal?original:edited;
     if(b==null)return new float[]{0,0,vw,vh};float scale=Math.min(vw/b.getWidth(),vh/b.getHeight());
@@ -192,7 +234,18 @@ public class MainActivity extends Activity {
   void chooseDrawingColor(){String[] names={"سفید","مشکی","قرمز","آبی","زرد","سبز"};int[] colors={Color.WHITE,Color.BLACK,Color.RED,Color.BLUE,Color.YELLOW,Color.GREEN};new AlertDialog.Builder(this).setTitle("رنگ قلم").setItems(names,(d,w)->{drawingColor=colors[w];toast("رنگ قلم تغییر کرد");}).show();}
   void chooseDrawingWidth(){String[] names={"نازک","متوسط","ضخیم"};float[] widths={.002f,.004f,.008f};new AlertDialog.Builder(this).setTitle("ضخامت قلم").setItems(names,(d,w)->{drawingWidth=widths[w];toast("ضخامت قلم تغییر کرد");}).show();}
   void section(String s){TextView t=text(s,16,white,true);t.setPadding(dp(2),dp(17),dp(2),dp(8));root.addView(t);}
-  void addTool(LinearLayout row,String label,Runnable action){Button b=button(label);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.rightMargin=dp(5);row.addView(b,p);b.setOnClickListener(v->{if(original!=null)action.run();else toast("ابتدا یک عکس انتخاب کن");});}
+  void addTool(LinearLayout row,String label,Runnable action){
+    LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(4),dp(7),dp(4),dp(7));
+    tile.setBackground(shape(Color.rgb(27,31,51),13));
+    String icon=label;String caption=label;
+    int space=label.indexOf(' ');if(space>0){icon=label.substring(0,space);caption=label.substring(space+1);}
+    TextView glyph=text(icon,19,Color.rgb(190,166,255),true);glyph.setGravity(Gravity.CENTER);
+    TextView name=text(caption,10,white,true);name.setGravity(Gravity.CENTER);name.setMaxLines(2);
+    tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(27)));
+    tile.addView(name,new LinearLayout.LayoutParams(-1,dp(27)));
+    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(62),1);p.rightMargin=dp(5);row.addView(tile,p);
+    tile.setOnClickListener(v->{if(original!=null)action.run();else toast("ابتدا یک عکس انتخاب کن");});
+  }
   SeekBar slider(String label,int min,int max,int value){
     LinearLayout box=vertical();TextView t=text(label,13,muted,false);box.addView(t);
     SeekBar s=new SeekBar(this);s.setMax(max-min);s.setProgress(value-min);s.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));s.setThumbTintList(android.content.res.ColorStateList.valueOf(white));box.addView(s);
