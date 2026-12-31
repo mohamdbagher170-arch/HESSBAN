@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
   String overlayText="";
   String geminiApiKey=null;
   ProgressDialog aiProgress;
+  EditText aiCommandInput;
   int rotation=0, filter=0;
   boolean showingOriginal=false;
   float brightness=0f, contrast=1f, saturation=1f, warmth=0f, vignette=0f;
@@ -73,10 +74,23 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams akp=new LinearLayout.LayoutParams(0,dp(48),1);akp.leftMargin=dp(8);aiRow.addView(aiKey,akp);
     aiKey.setOnClickListener(v->showAiKeyDialog());
     root.addView(aiRow);
+    LinearLayout commandRow=vertical();
+    commandRow.addView(text("دستیار ویرایش هوشمند",15,white,true));
+    aiCommandInput=new EditText(this);aiCommandInput.setSingleLine(false);aiCommandInput.setMinLines(2);
+    aiCommandInput.setTextColor(white);aiCommandInput.setHintTextColor(muted);
+    aiCommandInput.setHint("مثلاً: عکس را روشن کن، متن سلام اضافه کن و قاب طلایی بگذار");
+    aiCommandInput.setPadding(dp(12),dp(10),dp(12),dp(10));aiCommandInput.setBackground(shape(panel,12));
+    commandRow.addView(aiCommandInput,new LinearLayout.LayoutParams(-1,dp(82)));
+    Button runCommand=button("✦ اجرای دستور با هوش مصنوعی");runCommand.setOnClickListener(v->runAiCommand());
+    commandRow.addView(runCommand,new LinearLayout.LayoutParams(-1,dp(48)));root.addView(commandRow);
     FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this){float downX,downY;boolean dragging=false;
       @Override public boolean onTouchEvent(android.view.MotionEvent e){
-        if(drawMode){\n        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));strokes.add(activeStroke);invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_UP){activeStroke=null;return true;}\n        return true;
+        if(drawMode){
+        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));strokes.add(activeStroke);invalidate();return true;}
+        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));invalidate();return true;}
+        if(e.getAction()==android.view.MotionEvent.ACTION_UP){activeStroke=null;return true;}
+        return true;
       }
       if(layers.isEmpty())return super.onTouchEvent(e);
         if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();dragging=true;return true;}
@@ -220,7 +234,9 @@ public class MainActivity extends Activity {
         RectF dst=new RectF(-w/2,-h/2,w/2,h/2);Paint lp=new Paint(3);lp.setAlpha(245);c.drawBitmap(layer.bitmap,null,dst,lp);
         if(layers.indexOf(layer)==selectedLayer){Paint edge=new Paint(3);edge.setStyle(Paint.Style.STROKE);edge.setStrokeWidth(Math.max(2,out.getWidth()/350f));edge.setColor(Color.WHITE);c.drawRect(dst,edge);}
       }else if(layer.sticker!=null){
-        Paint ep=new Paint(3);ep.setTextAlign(Paint.Align.CENTER);ep.setTextSize(out.getWidth()*.13f);c.drawText(layer.sticker,0,ep.getTextSize()*.35f,ep);
+        Paint ep=new Paint(3);ep.setTextAlign(Paint.Align.CENTER);
+        if(layer.textLayer){ep.setColor(Color.WHITE);ep.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));ep.setTextSize(out.getWidth()*.075f);ep.setShadowLayer(5,2,2,Color.BLACK);}else ep.setTextSize(out.getWidth()*.13f);
+        c.drawText(layer.sticker,0,ep.getTextSize()*.35f,ep);
       }
       c.restore();
     }
@@ -351,6 +367,25 @@ public class MainActivity extends Activity {
     }).start();
   }
 
+  void runAiCommand(){
+    if(original==null){toast("ابتدا یک عکس انتخاب کن");return;}String command=aiCommandInput.getText().toString().trim();if(command.isEmpty()){toast("دستور ویرایش را بنویس");return;}if(geminiApiKey==null||geminiApiKey.trim().isEmpty()){showAiKeyDialog();return;}
+    aiProgress=new ProgressDialog(this);aiProgress.setMessage("در حال تبدیل دستور به ویرایش…");aiProgress.setCancelable(false);aiProgress.show();final String userCommand=command;
+    new Thread(()->{HttpURLConnection conn=null;try{
+      JSONObject prompt=new JSONObject();prompt.put("text","Convert this Persian request into ONLY JSON: {actions:[{type:string,value:string or number}]}. Supported types: filter (original,black-white,warm,cool,dramatic,bright), brightness (-100..100), contrast (50..200), saturation (0..200), warmth (-100..100), rotate (90|180|270), mirror (true), frame (none|white|black|gold|double), add_text (string), add_sticker (emoji). Include only supported actions. If unsupported, return empty actions and a short Persian message. Request: "+userCommand);
+      JSONArray parts=new JSONArray();parts.put(prompt);JSONObject content=new JSONObject();content.put("parts",parts);JSONArray contents=new JSONArray();contents.put(content);JSONObject body=new JSONObject();body.put("contents",contents);JSONObject cfg=new JSONObject();cfg.put("temperature",0.1);cfg.put("maxOutputTokens",500);body.put("generationConfig",cfg);
+      URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");conn=(HttpURLConnection)url.openConnection();conn.setRequestMethod("POST");conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json; charset=UTF-8");conn.setRequestProperty("x-goog-api-key",geminiApiKey);
+      byte[] payload=body.toString().getBytes("UTF-8");conn.setFixedLengthStreamingMode(payload.length);OutputStream os=conn.getOutputStream();os.write(payload);os.flush();os.close();int status=conn.getResponseCode();InputStream stream=status>=200&&status<300?conn.getInputStream():conn.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();if(stream!=null){byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);stream.close();}String response=new String(out.toByteArray(),"UTF-8");if(status<200||status>=300)throw new IOException("خطای API (HTTP "+status+")");
+      JSONArray candidates=new JSONObject(response).optJSONArray("candidates");if(candidates==null||candidates.length()==0)throw new IOException("پاسخ هوش مصنوعی خالی است");JSONArray outParts=candidates.getJSONObject(0).getJSONObject("content").optJSONArray("parts");String raw="";if(outParts!=null)for(int i=0;i<outParts.length();i++)raw+=outParts.getJSONObject(i).optString("text","");raw=raw.trim();if(raw.startsWith("```")){int first=raw.indexOf("\n");if(first>=0)raw=raw.substring(first+1);int last=raw.lastIndexOf("```");if(last>=0)raw=raw.substring(0,last);}JSONObject plan=new JSONObject(raw.trim());JSONArray actions=plan.optJSONArray("actions");String note=plan.optString("message","");final String info=note;
+      runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();int done=0;if(actions!=null)for(int i=0;i<actions.length();i++){try{if(applyAiAction(actions.getJSONObject(i)))done++;}catch(Exception ignored){}}render();String msg=done>0?"انجام شد: "+done+" تغییر اعمال شد.":(info.isEmpty()?"دستور به عملیات پشتیبانی‌شده تبدیل نشد.":info);new AlertDialog.Builder(MainActivity.this).setTitle(done>0?"ویرایش هوشمند انجام شد":"نتیجه دستور").setMessage(msg+"\\n\\nابزارهای فعلی از فیلتر، تنظیم رنگ، چرخش، قرینه، قاب، متن و استیکر پشتیبانی می‌کنند.").setPositiveButton("باشه",null).show();});
+    }catch(Exception e){final String msg=e.getMessage()==null?"خطای نامشخص":e.getMessage();runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("اجرای دستور ناموفق بود").setMessage(msg).setPositiveButton("باشه",null).show();});}finally{if(conn!=null)conn.disconnect();}}).start();
+  }
+  boolean applyAiAction(JSONObject a){String type=a.optString("type","").toLowerCase(Locale.ROOT);String value=a.optString("value","");
+    if(type.equals("filter")){String v=value.toLowerCase(Locale.ROOT);if(v.equals("original"))filter=0;else if(v.equals("black-white"))filter=1;else if(v.equals("warm"))filter=2;else if(v.equals("cool"))filter=3;else if(v.equals("dramatic"))filter=4;else if(v.equals("bright"))filter=5;else return false;return true;}
+    if(type.equals("brightness")){brightness=Math.max(-100,Math.min(100,a.optInt("value",0)));brightBar.setProgress((int)brightness+100);return true;}if(type.equals("contrast")){int v=Math.max(50,Math.min(200,a.optInt("value",100)));contrast=v/100f;contrastBar.setProgress(v-50);return true;}
+    if(type.equals("saturation")){int v=Math.max(0,Math.min(200,a.optInt("value",100)));saturation=v/100f;saturationBar.setProgress(v);return true;}if(type.equals("warmth")){warmth=Math.max(-100,Math.min(100,a.optInt("value",0)));warmthBar.setProgress((int)warmth+100);return true;}
+    if(type.equals("rotate")){rotation=(rotation+a.optInt("value",90))%360;return true;}if(type.equals("mirror")){mirrored=true;return true;}if(type.equals("frame")){String v=value.toLowerCase(Locale.ROOT);frameStyle=v.equals("white")?1:v.equals("black")?2:(v.equals("gold")||v.equals("double"))?3:0;return true;}
+    if(type.equals("add_text")){if(value.trim().isEmpty())return false;Layer l=new Layer(value.trim());l.textLayer=true;layers.add(l);selectedLayer=layers.size()-1;return true;}if(type.equals("add_sticker")){if(value.trim().isEmpty())return false;Layer l=new Layer(value.trim());layers.add(l);selectedLayer=layers.size()-1;return true;}return false;
+  }
   void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
   @Override protected void onDestroy(){super.onDestroy();if(original!=null&&!original.isRecycled())original.recycle();if(edited!=null&&edited!=original&&!edited.isRecycled())edited.recycle();clearLayers();}
 }
