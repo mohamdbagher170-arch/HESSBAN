@@ -255,7 +255,9 @@ public class MainActivity extends Activity {
     if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,PICK_LAYER);
   }
-  void addImageLayer(Uri uri)throws Exception{\n    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;InputStream q=getContentResolver().openInputStream(uri);BitmapFactory.decodeStream(q,null,o);if(q!=null)q.close();int sample=1;while(o.outWidth/sample>1200||o.outHeight/sample>1200)sample*=2;BitmapFactory.Options z=new BitmapFactory.Options();z.inSampleSize=sample;InputStream q2=getContentResolver().openInputStream(uri);Bitmap layer=BitmapFactory.decodeStream(q2,null,z);if(q2!=null)q2.close();if(layer!=null){Layer l=new Layer(layer);l.x=.5f+(layers.size()%4)*.04f;l.y=.5f+(layers.size()%4)*.04f;layers.add(l);selectedLayer=layers.size()-1;}}\n  void chooseSticker(){
+  void addImageLayer(Uri uri)throws Exception{
+    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;InputStream q=getContentResolver().openInputStream(uri);BitmapFactory.decodeStream(q,null,o);if(q!=null)q.close();int sample=1;while(o.outWidth/sample>1200||o.outHeight/sample>1200)sample*=2;BitmapFactory.Options z=new BitmapFactory.Options();z.inSampleSize=sample;InputStream q2=getContentResolver().openInputStream(uri);Bitmap layer=BitmapFactory.decodeStream(q2,null,z);if(q2!=null)q2.close();if(layer!=null){Layer l=new Layer(layer);l.x=.5f+(layers.size()%4)*.04f;l.y=.5f+(layers.size()%4)*.04f;layers.add(l);selectedLayer=layers.size()-1;}}
+  void chooseSticker(){
     if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
     String[] stickers={"⭐","❤️","🔥","✨","🌈","🌸","🦋","☀️","🌙","💎","🎉","😎","🐱","🐼","🌿","⚡","👑","💫"};
     new AlertDialog.Builder(this).setTitle("انتخاب استیکر").setItems(stickers,(d,w)->{Layer l=new Layer(stickers[w]);layers.add(l);selectedLayer=layers.size()-1;render();toast("استیکر اضافه شد؛ روی پیش‌نمایش بکش");}).show();
