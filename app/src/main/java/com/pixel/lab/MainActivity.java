@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
       }
     }; preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setAdjustViewBounds(true);
     FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);ip.setMargins(dp(8),dp(8),dp(8),dp(8));frame.addView(preview,ip);
-    empty=text("عکس موردنظرت را انتخاب کن\\n\\n✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
+    empty=text("عکس موردنظرت را انتخاب کن\n\n✦ ویرایش، فیلتر و ذخیره",16,muted,true);empty.setGravity(Gravity.CENTER);frame.addView(empty,new FrameLayout.LayoutParams(-1,-1));
     root.addView(frame,new LinearLayout.LayoutParams(-1,dp(270)));
     fileInfo=text("هنوز عکسی انتخاب نشده",12,muted,false);fileInfo.setPadding(dp(4),dp(8),dp(4),dp(8));root.addView(fileInfo);
     section("فیلترهای آماده");
@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         if(layers.indexOf(layer)==selectedLayer){Paint edge=new Paint(3);edge.setStyle(Paint.Style.STROKE);edge.setStrokeWidth(Math.max(2,out.getWidth()/350f));edge.setColor(Color.WHITE);c.drawRect(dst,edge);}
       }else if(layer.sticker!=null){
         Paint ep=new Paint(3);ep.setTextAlign(Paint.Align.CENTER);
-        if(layer.textLayer){ep.setColor(Color.WHITE);ep.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));ep.setTextSize(out.getWidth()*.075f);ep.setShadowLayer(5,2,2,Color.BLACK);}else ep.setTextSize(out.getWidth()*.13f);
+        if(layer.textLayer){ep.setColor(Color.WHITE);ep.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));ep.setTextSize(out.getWidth()*.075f*(layer.scale/.28f));ep.setShadowLayer(5,2,2,Color.BLACK);}else ep.setTextSize(out.getWidth()*.13f*(layer.scale/.28f));
         c.drawText(layer.sticker,0,ep.getTextSize()*.35f,ep);
       }
       c.restore();
@@ -405,13 +405,13 @@ public class MainActivity extends Activity {
         JSONObject c0=candidates.getJSONObject(0).optJSONObject("content");
         JSONArray outParts=c0==null?null:c0.optJSONArray("parts");
         StringBuilder answer=new StringBuilder();
-        if(outParts!=null)for(int i=0;i<outParts.length();i++){String t=outParts.getJSONObject(i).optString("text","");if(!t.isEmpty()){if(answer.length()>0)answer.append("\\n\\n");answer.append(t);}}
+        if(outParts!=null)for(int i=0;i<outParts.length();i++){String t=outParts.getJSONObject(i).optString("text","");if(!t.isEmpty()){if(answer.length()>0)answer.append("\n\n");answer.append(t);}}
         if(answer.length()==0)throw new IOException("متن قابل‌نمایشی در پاسخ نبود");
         final String result=answer.toString();
         runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("نتیجه تحلیل هوشمند").setMessage(result).setPositiveButton("باشه",null).setNeutralButton("کپی نتیجه",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("Pixel Lab AI",result));toast("نتیجه کپی شد");}).show();});
       }catch(Exception e){
         final String err=e.getMessage()==null?"خطای ناشناخته":e.getMessage();
-        runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("تحلیل انجام نشد").setMessage(err+"\\n\\nاتصال اینترنت، اعتبار کلید و محدودیت درخواست API را بررسی کن.").setPositiveButton("باشه",null).show();});
+        runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("تحلیل انجام نشد").setMessage(err+"\n\nاتصال اینترنت، اعتبار کلید و محدودیت درخواست API را بررسی کن.").setPositiveButton("باشه",null).show();});
       }finally{if(conn!=null)conn.disconnect();}
     }).start();
   }
@@ -425,7 +425,7 @@ public class MainActivity extends Activity {
       URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");conn=(HttpURLConnection)url.openConnection();conn.setRequestMethod("POST");conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json; charset=UTF-8");conn.setRequestProperty("x-goog-api-key",geminiApiKey);
       byte[] payload=body.toString().getBytes("UTF-8");conn.setFixedLengthStreamingMode(payload.length);OutputStream os=conn.getOutputStream();os.write(payload);os.flush();os.close();int status=conn.getResponseCode();InputStream stream=status>=200&&status<300?conn.getInputStream():conn.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();if(stream!=null){byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);stream.close();}String response=new String(out.toByteArray(),"UTF-8");if(status<200||status>=300)throw new IOException("خطای API (HTTP "+status+")");
       JSONArray candidates=new JSONObject(response).optJSONArray("candidates");if(candidates==null||candidates.length()==0)throw new IOException("پاسخ هوش مصنوعی خالی است");JSONArray outParts=candidates.getJSONObject(0).getJSONObject("content").optJSONArray("parts");String raw="";if(outParts!=null)for(int i=0;i<outParts.length();i++)raw+=outParts.getJSONObject(i).optString("text","");raw=raw.trim();if(raw.startsWith("```")){int first=raw.indexOf("\n");if(first>=0)raw=raw.substring(first+1);int last=raw.lastIndexOf("```");if(last>=0)raw=raw.substring(0,last);}JSONObject plan=new JSONObject(raw.trim());JSONArray actions=plan.optJSONArray("actions");String note=plan.optString("message","");final String info=note;
-      runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();int done=0;if(actions!=null)for(int i=0;i<actions.length();i++){try{if(applyAiAction(actions.getJSONObject(i)))done++;}catch(Exception ignored){}}render();String msg=done>0?"انجام شد: "+done+" تغییر اعمال شد.":(info.isEmpty()?"دستور به عملیات پشتیبانی‌شده تبدیل نشد.":info);new AlertDialog.Builder(MainActivity.this).setTitle(done>0?"ویرایش هوشمند انجام شد":"نتیجه دستور").setMessage(msg+"\\n\\nابزارهای فعلی از فیلتر، تنظیم رنگ، چرخش، قرینه، قاب، متن و استیکر پشتیبانی می‌کنند.").setPositiveButton("باشه",null).show();});
+      runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();int done=0;if(actions!=null)for(int i=0;i<actions.length();i++){try{if(applyAiAction(actions.getJSONObject(i)))done++;}catch(Exception ignored){}}render();String msg=done>0?"انجام شد: "+done+" تغییر اعمال شد.":(info.isEmpty()?"دستور به عملیات پشتیبانی‌شده تبدیل نشد.":info);new AlertDialog.Builder(MainActivity.this).setTitle(done>0?"ویرایش هوشمند انجام شد":"نتیجه دستور").setMessage(msg+"\n\nابزارهای فعلی از فیلتر، تنظیم رنگ، چرخش، قرینه، قاب، متن و استیکر پشتیبانی می‌کنند.").setPositiveButton("باشه",null).show();});
     }catch(Exception e){final String msg=e.getMessage()==null?"خطای نامشخص":e.getMessage();runOnUiThread(()->{if(aiProgress!=null&&aiProgress.isShowing())aiProgress.dismiss();new AlertDialog.Builder(MainActivity.this).setTitle("اجرای دستور ناموفق بود").setMessage(msg).setPositiveButton("باشه",null).show();});}finally{if(conn!=null)conn.disconnect();}}).start();
   }
   boolean applyAiAction(JSONObject a){String type=a.optString("type","").toLowerCase(Locale.ROOT);String value=a.optString("value","");
