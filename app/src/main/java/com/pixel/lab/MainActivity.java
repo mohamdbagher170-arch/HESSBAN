@@ -171,6 +171,7 @@ public class MainActivity extends Activity {
     root.addView(tools2);
     LinearLayout inkRow=horizontal();
     addTool(inkRow,"رنگ نقاشی",()->chooseDrawingColor());
+    addTool(inkRow,"ضخامت قلم",()->chooseDrawingWidth());
     addTool(inkRow,"پاک‌کردن همه خطوط",()->{strokes.clear();render();});
     root.addView(inkRow);
     LinearLayout resetRow=horizontal();Button reset=button("بازنشانی همه تغییرات");reset.setOnClickListener(v->reset());resetRow.addView(reset,new LinearLayout.LayoutParams(-1,dp(46)));root.addView(resetRow);
@@ -189,6 +190,7 @@ public class MainActivity extends Activity {
   void moveLayer(float dx,float dy){if(selectedLayer<0||selectedLayer>=layers.size()){toast("ابتدا متن یا استیکر را لمس کن");return;}Layer l=layers.get(selectedLayer);l.x=Math.max(.02f,Math.min(.98f,l.x+dx));l.y=Math.max(.02f,Math.min(.98f,l.y+dy));render();}
   void undoStroke(){if(strokes.isEmpty()){toast("خطی برای برگشت وجود ندارد");return;}strokes.remove(strokes.size()-1);render();}
   void chooseDrawingColor(){String[] names={"سفید","مشکی","قرمز","آبی","زرد","سبز"};int[] colors={Color.WHITE,Color.BLACK,Color.RED,Color.BLUE,Color.YELLOW,Color.GREEN};new AlertDialog.Builder(this).setTitle("رنگ قلم").setItems(names,(d,w)->{drawingColor=colors[w];toast("رنگ قلم تغییر کرد");}).show();}
+  void chooseDrawingWidth(){String[] names={"نازک","متوسط","ضخیم"};float[] widths={.002f,.004f,.008f};new AlertDialog.Builder(this).setTitle("ضخامت قلم").setItems(names,(d,w)->{drawingWidth=widths[w];toast("ضخامت قلم تغییر کرد");}).show();}
   void section(String s){TextView t=text(s,16,white,true);t.setPadding(dp(2),dp(17),dp(2),dp(8));root.addView(t);}
   void addTool(LinearLayout row,String label,Runnable action){Button b=button(label);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.rightMargin=dp(5);row.addView(b,p);b.setOnClickListener(v->{if(original!=null)action.run();else toast("ابتدا یک عکس انتخاب کن");});}
   SeekBar slider(String label,int min,int max,int value){
@@ -237,8 +239,11 @@ public class MainActivity extends Activity {
         InputStream a=getContentResolver().openInputStream(uri);BitmapFactory.decodeStream(a,null,opts);if(a!=null)a.close();
         int sample=1;while(opts.outWidth/sample>2000||opts.outHeight/sample>2000)sample*=2;
         BitmapFactory.Options real=new BitmapFactory.Options();real.inSampleSize=sample;real.inPreferredConfig=Bitmap.Config.ARGB_8888;
-        InputStream in=getContentResolver().openInputStream(uri);original=BitmapFactory.decodeStream(in,null,real);if(in!=null)in.close();
-        if(original==null){toast("خواندن عکس ناموفق بود");return;}
+        InputStream in=getContentResolver().openInputStream(uri);Bitmap loaded=BitmapFactory.decodeStream(in,null,real);if(in!=null)in.close();
+        if(loaded==null){toast("خواندن عکس ناموفق بود");return;}
+        if(edited!=null&&edited!=original&&!edited.isRecycled())edited.recycle();
+        if(original!=null&&!original.isRecycled())original.recycle();
+        original=loaded;edited=null;
         rotation=0;filter=0;brightness=0;contrast=1;saturation=1;warmth=0;vignette=0;overlayText="";clearLayers();strokes.clear();drawMode=false;mirrored=false;frameStyle=0;
         brightBar.setProgress(100);contrastBar.setProgress(50);saturationBar.setProgress(100);
         fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل");
