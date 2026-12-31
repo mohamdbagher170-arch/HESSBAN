@@ -76,7 +76,9 @@ public class MainActivity extends Activity {
     FrameLayout frame=new FrameLayout(this); frame.setBackgroundResource(R.drawable.bg_preview); frame.setMinimumHeight(dp(245));
     preview=new ImageView(this){float downX,downY;boolean dragging=false;
       @Override public boolean onTouchEvent(android.view.MotionEvent e){
-        if(drawMode){\n        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));strokes.add(activeStroke);invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_UP){activeStroke=null;return true;}\n        return true;\n      }\n      if(layers.isEmpty())return super.onTouchEvent(e);
+        if(drawMode){\n        if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){activeStroke=new Path();activeStroke.moveTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));strokes.add(activeStroke);invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&activeStroke!=null){activeStroke.lineTo(e.getX()/Math.max(1,getWidth()),e.getY()/Math.max(1,getHeight()));invalidate();return true;}\n        if(e.getAction()==android.view.MotionEvent.ACTION_UP){activeStroke=null;return true;}\n        return true;
+      }
+      if(layers.isEmpty())return super.onTouchEvent(e);
         if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();dragging=true;return true;}
         if(e.getAction()==android.view.MotionEvent.ACTION_MOVE&&dragging&&selectedLayer>=0){
           float dx=(e.getX()-downX)/Math.max(1,getWidth()),dy=(e.getY()-downY)/Math.max(1,getHeight());downX=e.getX();downY=e.getY();Layer l=layers.get(selectedLayer);l.x=Math.max(0,Math.min(1,l.x+dx));l.y=Math.max(0,Math.min(1,l.y+dy));render();return true;
@@ -229,7 +231,8 @@ public class MainActivity extends Activity {
       c.drawRect(fp.getStrokeWidth()/2,fp.getStrokeWidth()/2,out.getWidth()-fp.getStrokeWidth()/2,out.getHeight()-fp.getStrokeWidth()/2,fp);
       if(frameStyle==3){fp.setStrokeWidth(Math.max(2,out.getWidth()*.008f));fp.setColor(Color.WHITE);c.drawRect(out.getWidth()*.045f,out.getHeight()*.045f,out.getWidth()*.955f,out.getHeight()*.955f,fp);}
     }
-    if(!strokes.isEmpty()){c.save();c.scale(out.getWidth(),out.getHeight());Paint dp=new Paint(3);dp.setColor(Color.WHITE);dp.setStyle(Paint.Style.STROKE);dp.setStrokeWidth(Math.max(.004f,.0035f));dp.setStrokeCap(Paint.Cap.ROUND);dp.setStrokeJoin(Paint.Join.ROUND);dp.setAntiAlias(true);for(Path path:strokes)c.drawPath(path,dp);c.restore();}\n    if(vignette>0){Paint vp=new Paint(3);RadialGradient rg=new RadialGradient(out.getWidth()/2f,out.getHeight()/2f,Math.max(out.getWidth(),out.getHeight())*.72f,new int[]{Color.TRANSPARENT,Color.argb((int)(vignette*170),0,0,0)},null,Shader.TileMode.CLAMP);vp.setShader(rg);c.drawRect(0,0,out.getWidth(),out.getHeight(),vp);}
+    if(!strokes.isEmpty()){c.save();c.scale(out.getWidth(),out.getHeight());Paint dp=new Paint(3);dp.setColor(Color.WHITE);dp.setStyle(Paint.Style.STROKE);dp.setStrokeWidth(Math.max(.004f,.0035f));dp.setStrokeCap(Paint.Cap.ROUND);dp.setStrokeJoin(Paint.Join.ROUND);dp.setAntiAlias(true);for(Path path:strokes)c.drawPath(path,dp);c.restore();}
+    if(vignette>0){Paint vp=new Paint(3);RadialGradient rg=new RadialGradient(out.getWidth()/2f,out.getHeight()/2f,Math.max(out.getWidth(),out.getHeight())*.72f,new int[]{Color.TRANSPARENT,Color.argb((int)(vignette*170),0,0,0)},null,Shader.TileMode.CLAMP);vp.setShader(rg);c.drawRect(0,0,out.getWidth(),out.getHeight(),vp);}
     if(!overlayText.isEmpty()){Paint tp=new Paint(3);tp.setColor(Color.WHITE);tp.setTextSize(Math.max(28,out.getWidth()/18f));tp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));tp.setShadowLayer(5,2,2,Color.BLACK);c.drawText(overlayText,dp(18),out.getHeight()-dp(28),tp);}
     if(b!=src)b.recycle();return out;
   }
@@ -241,7 +244,12 @@ public class MainActivity extends Activity {
     original=cropped;rotation=0;render();fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل • برش مربعی");
   }
   Matrix rotateMatrix(){Matrix m=new Matrix();m.postRotate(rotation);return m;}
-  void toggleDrawMode(){drawMode=!drawMode;toast(drawMode?"حالت نقاشی روشن است؛ روی عکس بکش":"حالت نقاشی خاموش شد");}\n  void cropRatio(int rw,int rh){\n    if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);\n    int w=base.getWidth(),h=base.getHeight();float target=(float)rw/rh;int cw=w,ch=h;\n    if((float)w/h>target)cw=Math.max(1,(int)(h*target));else ch=Math.max(1,(int)(w/target));\n    int x=(w-cw)/2,y=(h-ch)/2;Bitmap cropped=Bitmap.createBitmap(base,x,y,cw,ch);if(base!=original)base.recycle();\n    if(original!=cropped&&!original.isRecycled())original.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(cw+" × "+ch+" پیکسل • برش "+rw+":"+rh);\n  }\n  void pickLayer(){
+  void toggleDrawMode(){drawMode=!drawMode;toast(drawMode?"حالت نقاشی روشن است؛ روی عکس بکش":"حالت نقاشی خاموش شد");}\n  void cropRatio(int rw,int rh){
+    if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);
+    int w=base.getWidth(),h=base.getHeight();float target=(float)rw/rh;int cw=w,ch=h;
+    if((float)w/h>target)cw=Math.max(1,(int)(h*target));else ch=Math.max(1,(int)(w/target));
+    int x=(w-cw)/2,y=(h-ch)/2;Bitmap cropped=Bitmap.createBitmap(base,x,y,cw,ch);if(base!=original)base.recycle();
+    if(original!=cropped&&!original.isRecycled())original.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(cw+" × "+ch+" پیکسل • برش "+rw+":"+rh);\n  }\n  void pickLayer(){
     if(original==null){toast("ابتدا عکس اصلی را انتخاب کن");return;}
     Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_LAYER);
   }
