@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
   float drawingWidth=.004f;
   ProgressDialog aiProgress;
   EditText aiCommandInput;
+  Button geminiButton;
   int rotation=0, filter=0;
   boolean showingOriginal=false;
   float brightness=0f, contrast=1f, saturation=1f, warmth=0f, vignette=0f;
@@ -73,7 +74,7 @@ public class MainActivity extends Activity {
     Button aiAnalyze=button("✦ تحلیل هوشمند عکس");
     aiAnalyze.setOnClickListener(v->analyzeWithAi());
     aiRow.addView(aiAnalyze,new LinearLayout.LayoutParams(0,dp(48),1));
-    Button aiKey=button(geminiApiKey==null?"اتصال Gemini":"Gemini آماده ✓");
+    Button aiKey=button(geminiApiKey==null?"اتصال Gemini":"Gemini آماده ✓");geminiButton=aiKey;
     LinearLayout.LayoutParams akp=new LinearLayout.LayoutParams(0,dp(48),1);akp.leftMargin=dp(8);aiRow.addView(aiKey,akp);
     aiKey.setOnClickListener(v->showAiKeyDialog());
     root.addView(aiRow);
@@ -298,7 +299,7 @@ public class MainActivity extends Activity {
   void cropSquare(){
     if(original==null)return;Bitmap old=original;Bitmap base=rotation==0?old:Bitmap.createBitmap(old,0,0,old.getWidth(),old.getHeight(),rotateMatrix(),true);
     int size=Math.min(base.getWidth(),base.getHeight());int x=(base.getWidth()-size)/2,y=(base.getHeight()-size)/2;
-    Bitmap cropped=Bitmap.createBitmap(base,x,y,size,size);if(base!=old)base.recycle();
+    Bitmap cropped=Bitmap.createBitmap(base,x,y,size,size);if(base!=old&&base!=cropped)base.recycle();
     if(old!=cropped&&!old.isRecycled())old.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(original.getWidth()+" × "+original.getHeight()+" پیکسل • برش مربعی");
   }
   Matrix rotateMatrix(){Matrix m=new Matrix();m.postRotate(rotation);return m;}
@@ -307,7 +308,7 @@ public class MainActivity extends Activity {
     if(original==null)return;Bitmap base=rotation==0?original:Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),rotateMatrix(),true);
     int w=base.getWidth(),h=base.getHeight();float target=(float)rw/rh;int cw=w,ch=h;
     if((float)w/h>target)cw=Math.max(1,(int)(h*target));else ch=Math.max(1,(int)(w/target));
-    int x=(w-cw)/2,y=(h-ch)/2;Bitmap cropped=Bitmap.createBitmap(base,x,y,cw,ch);if(base!=original)base.recycle();
+    int x=(w-cw)/2,y=(h-ch)/2;Bitmap cropped=Bitmap.createBitmap(base,x,y,cw,ch);if(base!=original&&base!=cropped)base.recycle();
     if(original!=cropped&&!original.isRecycled())original.recycle();original=cropped;rotation=0;strokes.clear();render();fileInfo.setText(cw+" × "+ch+" پیکسل • برش "+rw+":"+rh);
   }
   void pickLayer(){
@@ -354,10 +355,10 @@ public class MainActivity extends Activity {
       .setPositiveButton("ذخیره روی گوشی",(d,w)->{
         String key=input.getText().toString().trim();
         if(key.length()<20){toast("کلید واردشده معتبر به نظر نمی‌رسد");return;}
-        geminiApiKey=key;getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).edit().putString("gemini_key",key).apply();
+        geminiApiKey=key;getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).edit().putString("gemini_key",key).apply();if(geminiButton!=null)geminiButton.setText("Gemini آماده ✓");
         toast("Gemini آماده است؛ دیگر لازم نیست هر بار کلید را وارد کنی");
       }).setNeutralButton("پاک‌کردن کلید",(d,w)->{
-        geminiApiKey=null;getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).edit().remove("gemini_key").apply();
+        geminiApiKey=null;getSharedPreferences("pixel_lab_settings",MODE_PRIVATE).edit().remove("gemini_key").apply();if(geminiButton!=null)geminiButton.setText("اتصال Gemini");
         toast("کلید ذخیره‌شده پاک شد");
       }).show();
   }
